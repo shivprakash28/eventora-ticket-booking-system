@@ -401,7 +401,8 @@ describe('Events Management, Search & Seat Capacity API (integration)', () => {
           tickets: 2,
           unitPrice: 850,
           totalPrice: 1700,
-          status: 'CONFIRMED'
+          status: 'CANCELLED',
+          cancelledAt: new Date()
         }
       });
 

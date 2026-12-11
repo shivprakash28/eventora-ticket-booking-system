@@ -491,11 +491,11 @@ describe('Bookings, Cancellation & Concurrency API (integration)', () => {
       expect(eventAfter!.seatsAvailable).toBe(10);
     });
 
-    it('keeps bookings consistent when admin deletes an event with confirmed bookings', async () => {
+    it('rejects deleting an upcoming event with active CONFIRMED bookings and succeeds once cancelled', async () => {
       const event = await prisma.event.create({
         data: {
           eventCode: 'CN-DEL-CONS',
-          name: 'Event About To Be Deleted',
+          name: 'Event With Confirmed Booking',
           venue: 'Bengaluru',
           category: 'Workshops',
           dateTime: futureDate(5),
@@ -510,19 +510,38 @@ describe('Bookings, Cancellation & Concurrency API (integration)', () => {
         .set('Authorization', `Bearer ${userOneToken}`)
         .send({ tickets: 2 });
       expect(bookRes.status).toBe(201);
+      const bookingId = bookRes.body.booking.id;
+
+      // Admin cannot delete while an active upcoming CONFIRMED booking exists
+      const blockedDel = await request(app)
+        .delete(`/api/events/${event.id}`)
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(blockedDel.status).toBe(409);
+      expect(blockedDel.body.error.code).toBe('EVENT_HAS_ACTIVE_BOOKINGS');
+
+      // Booking remains CONFIRMED and event remains active
+      const meBefore = await request(app)
+        .get('/api/bookings/me')
+        .set('Authorization', `Bearer ${userOneToken}`);
+      expect(meBefore.body.bookings[0].status).toBe('CONFIRMED');
+
+      // Once booking owner cancels, admin can safely soft-delete while preserving history
+      await request(app)
+        .post(`/api/bookings/${bookingId}/cancel`)
+        .set('Authorization', `Bearer ${userOneToken}`);
 
       const delRes = await request(app)
         .delete(`/api/events/${event.id}`)
         .set('Authorization', `Bearer ${adminToken}`);
       expect(delRes.status).toBe(200);
 
-      const meRes = await request(app)
+      const meAfter = await request(app)
         .get('/api/bookings/me')
         .set('Authorization', `Bearer ${userOneToken}`);
-      expect(meRes.status).toBe(200);
-      expect(meRes.body.bookings).toHaveLength(1);
-      expect(meRes.body.bookings[0].status).toBe('CANCELLED');
-      expect(meRes.body.bookings[0].event.isDeleted).toBe(true);
+      expect(meAfter.status).toBe(200);
+      expect(meAfter.body.bookings).toHaveLength(1);
+      expect(meAfter.body.bookings[0].status).toBe('CANCELLED');
+      expect(meAfter.body.bookings[0].event.isDeleted).toBe(true);
 
       const eventAfter = await prisma.event.findUnique({ where: { id: event.id } });
       expect(eventAfter!.seatsAvailable).toBe(10);
