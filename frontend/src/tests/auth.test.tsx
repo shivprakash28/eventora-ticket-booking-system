@@ -96,7 +96,7 @@ describe('Authentication UI & Route Guards', () => {
     await user.type(screen.getByLabelText(/full name/i), 'Karan Verma');
     await user.type(screen.getByLabelText(/email address/i), 'karan@example.com');
     await user.type(screen.getByLabelText(/^password$/i), 'Password123!');
-    await user.type(screen.getByLabelText(/confirm password/i), 'Mismatch123!');
+    await user.type(screen.getByLabelText(/^confirm password$/i), 'Mismatch123!');
     await user.click(screen.getByRole('button', { name: /create account/i }));
 
     expect(await screen.findByText(/passwords do not match/i)).toBeInTheDocument();

@@ -17,7 +17,7 @@ const categoryFallbackMap: Record<string, string> = {
   conferences: '/images/fallbacks/conferences.svg'
 };
 
-export function getCategoryFallbackImage(category: string): string {
+function getCategoryFallbackImage(category: string): string {
   return categoryFallbackMap[category.trim().toLowerCase()] ?? '/images/fallbacks/default.svg';
 }
 
