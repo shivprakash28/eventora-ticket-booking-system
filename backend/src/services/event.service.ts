@@ -1,6 +1,8 @@
-import { Event, Prisma } from '@prisma/client';
+import { Event } from '@prisma/client';
 import { AppError } from '../errors/AppError';
 import { eventRepository } from '../repositories/event.repository';
+import { toMoneyNumber } from '../utils/money';
+import { isUniqueConstraintError } from '../utils/prismaErrors';
 import {
   CreateEventInput,
   SearchEventsQuery,
@@ -32,7 +34,7 @@ export function toEventDto(event: Event): EventDto {
     venue: event.venue,
     category: event.category,
     dateTime: event.dateTime,
-    ticketPrice: Number(new Prisma.Decimal(event.ticketPrice).toFixed(2)),
+    ticketPrice: toMoneyNumber(event.ticketPrice),
     totalSeats: event.totalSeats,
     seatsAvailable: event.seatsAvailable,
     imageUrl: event.imageUrl,
@@ -83,7 +85,7 @@ export const eventService = {
       const event = await eventRepository.createEvent(input);
       return toEventDto(event);
     } catch (err) {
-      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+      if (isUniqueConstraintError(err)) {
         throw new AppError(
           `An event with code "${input.eventCode}" already exists`,
           409,
@@ -99,7 +101,7 @@ export const eventService = {
       const event = await eventRepository.updateEvent(id, input);
       return toEventDto(event);
     } catch (err) {
-      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+      if (isUniqueConstraintError(err)) {
         throw new AppError(
           `An event with code "${input.eventCode}" already exists`,
           409,

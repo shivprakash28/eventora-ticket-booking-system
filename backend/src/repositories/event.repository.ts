@@ -1,6 +1,7 @@
 import { Event, Prisma } from '@prisma/client';
 import { prisma } from '../config/prisma';
 import { AppError } from '../errors/AppError';
+import { toMoneyDecimal } from '../utils/money';
 import {
   CreateEventInput,
   SearchEventsQuery,
@@ -71,12 +72,8 @@ export const eventRepository = {
 
     if (query.minPrice !== undefined || query.maxPrice !== undefined) {
       where.ticketPrice = {
-        ...(query.minPrice !== undefined
-          ? { gte: new Prisma.Decimal(query.minPrice.toFixed(2)) }
-          : {}),
-        ...(query.maxPrice !== undefined
-          ? { lte: new Prisma.Decimal(query.maxPrice.toFixed(2)) }
-          : {})
+        ...(query.minPrice !== undefined ? { gte: toMoneyDecimal(query.minPrice) } : {}),
+        ...(query.maxPrice !== undefined ? { lte: toMoneyDecimal(query.maxPrice) } : {})
       };
     }
 
@@ -109,7 +106,7 @@ export const eventRepository = {
         venue: data.venue,
         category: data.category,
         dateTime: data.dateTime,
-        ticketPrice: new Prisma.Decimal(data.ticketPrice.toFixed(2)),
+        ticketPrice: toMoneyDecimal(data.ticketPrice),
         totalSeats: data.totalSeats,
         seatsAvailable: data.totalSeats,
         imageUrl: data.imageUrl ?? null
@@ -165,7 +162,7 @@ export const eventRepository = {
           ...(data.category !== undefined ? { category: data.category } : {}),
           ...(data.dateTime !== undefined ? { dateTime: data.dateTime } : {}),
           ...(data.ticketPrice !== undefined
-            ? { ticketPrice: new Prisma.Decimal(data.ticketPrice.toFixed(2)) }
+            ? { ticketPrice: toMoneyDecimal(data.ticketPrice) }
             : {}),
           ...(data.totalSeats !== undefined
             ? { totalSeats: data.totalSeats, seatsAvailable: nextSeatsAvailable }
