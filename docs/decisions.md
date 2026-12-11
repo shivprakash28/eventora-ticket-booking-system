@@ -5,14 +5,19 @@
 - **Decision**: Store `Event.ticketPrice`, `Booking.unitPrice`, and `Booking.totalPrice` as PostgreSQL `DECIMAL(12, 2)` via Prisma `Decimal`, and compute `totalPrice` with `Prisma.Decimal.mul(tickets)` (or integer paise multiplication before formatting).
 - **Rationale**: Keeps API payloads intuitive in INR (`499`, `499.50`) while preventing floating-point errors in both database storage and business logic.
 
-## ADR-002: Safe Event Deletion Policy (Soft Delete + `ON DELETE RESTRICT`)
-- **Context**: Admins must be able to delete events via `DELETE /api/events/:id`, while existing `Booking` records must preserve historical booking data (`unitPrice`, `totalPrice`, event name, venue, date).
+## ADR-002: Safe Event Deletion Policy (Soft Delete + Active-Booking Guard + `ON DELETE RESTRICT`)
+- **Context**: Admins must be able to delete events via `DELETE /api/events/:id`, while existing `Booking` records must preserve historical booking data (`unitPrice`, `totalPrice`, event name, venue, date) and only the booking owner is permitted to cancel a booking before the event starts.
 - **Decision**:
   1. Enforce `ON DELETE RESTRICT` on `Booking.eventId -> Event.id` at the database level so historical event rows referenced by bookings are never silently cascaded away.
-  2. Implement `DELETE /api/events/:id` as a soft delete by setting `Event.deletedAt = NOW()`.
-  3. Exclude soft-deleted events (`deletedAt IS NULL`) from `GET /api/events`, `GET /api/events/search`, `GET /api/events/:id`, and `POST /api/events/:id/book`.
-  4. Keep `Booking` queries (`GET /api/bookings/me`) joining the `Event` metadata so users never lose their past or cancelled booking details.
-- **Rationale**: Satisfies both `DELETE /api/events/:id` semantics and strict audit/history preservation.
+  2. In `DELETE /api/events/:id`, acquire a row lock (`FOR UPDATE`) on `Event` and reject deletion with `409 EVENT_HAS_ACTIVE_BOOKINGS` if the event is upcoming (`dateTime > NOW()`) and still has active `CONFIRMED` bookings. This ensures administrative deletion never silently overrides or cancels user-owned tickets.
+  3. When eligible (no active upcoming `CONFIRMED` bookings), soft-delete the event by setting `Event.deletedAt = NOW()`.
+  4. Exclude soft-deleted events (`deletedAt IS NULL`) from `GET /api/events`, `GET /api/events/search`, `GET /api/events/:id`, and `POST /api/events/:id/book`, while `GET /api/bookings/me` continues returning historical booking records with `event.isDeleted: true`.
+- **Rationale**: Respects booking-owner cancellation exclusivity, prevents dangling upcoming confirmed tickets on deleted events, and preserves 100% of booking history.
+
+## ADR-006: Canonical Lock Ordering (`Event` -> `Booking`)
+- **Context**: Concurrent booking, cancellation, and event deletion transactions touch both `"Event"` and `"Booking"` tables. Locking them in opposite orders (`Booking -> Event` vs `Event -> Booking`) risks PostgreSQL deadlocks (`40P01`).
+- **Decision**: Every multi-table transaction (`bookTicketsTransaction`, `cancelBookingTransaction`, `softDeleteEvent`) acquires `FOR UPDATE` row locks strictly in canonical **`Event` -> `Booking`** order.
+- **Rationale**: Eliminates circular wait conditions across concurrent requests.
 
 ## ADR-003: Password Hashing (`bcryptjs`) for Node.js v24 Compatibility
 - **Context**: The environment runs Node.js `v24.16.0` on Windows, where native C++ addons like `bcrypt` may fail without matching MSVC/node-gyp prebuilds.

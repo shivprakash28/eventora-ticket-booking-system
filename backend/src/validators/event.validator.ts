@@ -66,7 +66,10 @@ export const createEventSchema = z.object({
   imageUrl: z
     .string()
     .trim()
-    .url('Image URL must be a valid URL')
+    .refine(
+      (val) => val.startsWith('/images/') || /^https?:\/\/.+/.test(val),
+      'Image URL must be a valid http(s) URL or /images/ path'
+    )
     .optional()
     .nullable()
 });

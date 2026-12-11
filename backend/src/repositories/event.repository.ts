@@ -185,27 +185,24 @@ export const eventRepository = {
         return null;
       }
 
-      // Cancel any remaining CONFIRMED bookings atomically so no confirmed booking
-      // points to a deleted event while preserving full booking history.
-      const cancelledRows = await tx.$queryRaw<{ tickets: number }[]>`
-        UPDATE "Booking"
-        SET "status" = 'CANCELLED',
-            "cancelledAt" = NOW()
-        WHERE "eventId" = ${id}::uuid
-          AND "status" = 'CONFIRMED'
-        RETURNING "tickets"
-      `;
-
-      const ticketsToRestore = cancelledRows.reduce((sum, row) => sum + row.tickets, 0);
+      // Compliant deletion policy: only the booking owner may cancel a booking.
+      // Reject deleting upcoming events that still have active CONFIRMED bookings.
+      if (new Date(existing.dateTime) > new Date()) {
+        const activeConfirmedCount = await tx.booking.count({
+          where: { eventId: id, status: 'CONFIRMED' }
+        });
+        if (activeConfirmedCount > 0) {
+          throw new AppError(
+            'Cannot delete an upcoming event with active confirmed bookings. Ticket holders must cancel first.',
+            409,
+            'EVENT_HAS_ACTIVE_BOOKINGS'
+          );
+        }
+      }
 
       return tx.event.update({
         where: { id },
-        data: {
-          deletedAt: new Date(),
-          ...(ticketsToRestore > 0
-            ? { seatsAvailable: { increment: ticketsToRestore } }
-            : {})
-        }
+        data: { deletedAt: new Date() }
       });
     });
   },

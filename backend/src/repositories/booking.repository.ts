@@ -124,13 +124,33 @@ export const bookingRepository = {
     bookingId: string
   ): Promise<BookingWithEvent> {
     return prisma.$transaction(async (tx) => {
+      // Read booking eventId without locking first, then lock Event -> Booking
+      // in canonical order to match booking/deletion transactions and prevent deadlocks.
+      const bookingMeta = await tx.booking.findUnique({
+        where: { id: bookingId },
+        select: { id: true, eventId: true }
+      });
+
+      if (!bookingMeta) {
+        throw new AppError('Booking not found', 404, 'BOOKING_NOT_FOUND');
+      }
+
+      const lockedEvents = await tx.$queryRaw<Event[]>`
+        SELECT * FROM "Event"
+        WHERE "id" = ${bookingMeta.eventId}::uuid
+        FOR UPDATE
+      `;
+      const event = lockedEvents[0];
+      if (!event) {
+        throw new AppError('Event not found', 404, 'EVENT_NOT_FOUND');
+      }
+
       const lockedBookings = await tx.$queryRaw<Booking[]>`
         SELECT * FROM "Booking"
         WHERE "id" = ${bookingId}::uuid
         FOR UPDATE
       `;
       const booking = lockedBookings[0];
-
       if (!booking) {
         throw new AppError('Booking not found', 404, 'BOOKING_NOT_FOUND');
       }
@@ -141,11 +161,6 @@ export const bookingRepository = {
           403,
           'FORBIDDEN'
         );
-      }
-
-      const event = await tx.event.findUnique({ where: { id: booking.eventId } });
-      if (!event) {
-        throw new AppError('Event not found', 404, 'EVENT_NOT_FOUND');
       }
 
       if (new Date(event.dateTime) <= new Date()) {
