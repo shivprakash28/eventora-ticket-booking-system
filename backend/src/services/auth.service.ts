@@ -1,4 +1,4 @@
-import { Prisma, Role } from '@prisma/client';
+import { Prisma, Role, User } from '@prisma/client';
 import { AppError } from '../errors/AppError';
 import { userRepository } from '../repositories/user.repository';
 import { AuthUserDto } from '../types/auth';
@@ -8,6 +8,16 @@ import { LoginInput, RegisterInput } from '../validators/auth.validator';
 export interface AuthResponse {
   user: AuthUserDto;
   token: string;
+}
+
+function toAuthUserDto(user: Pick<User, 'id' | 'name' | 'email' | 'role' | 'createdAt'>): AuthUserDto {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    createdAt: user.createdAt
+  };
 }
 
 export const authService = {
@@ -49,14 +59,7 @@ export const authService = {
       throw new AppError('Invalid email or password', 401, 'INVALID_CREDENTIALS');
     }
 
-    const user: AuthUserDto = {
-      id: userRecord.id,
-      name: userRecord.name,
-      email: userRecord.email,
-      role: userRecord.role,
-      createdAt: userRecord.createdAt
-    };
-
+    const user = toAuthUserDto(userRecord);
     const token = signAccessToken({ userId: user.id, role: user.role });
     return { user, token };
   },
