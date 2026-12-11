@@ -1,7 +1,10 @@
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
+import swaggerUi from 'swagger-ui-express';
+import { openApiSpec } from './config/swagger';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
+import { adminRouter } from './routes/admin.routes';
 import { authRouter } from './routes/auth.routes';
 import { bookingRouter } from './routes/booking.routes';
 import { eventRouter } from './routes/event.routes';
@@ -33,9 +36,15 @@ export function createApp() {
     });
   });
 
+  app.get('/api/docs.json', (_req, res) => {
+    res.status(200).json(openApiSpec);
+  });
+  app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec));
+
   app.use('/api/auth', authRouter);
   app.use('/api/events', eventRouter);
   app.use('/api/bookings', bookingRouter);
+  app.use('/api/admin', adminRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
