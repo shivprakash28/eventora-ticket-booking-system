@@ -2,6 +2,7 @@ import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app';
 import { prisma } from '../../src/config/prisma';
+import { bookingRepository } from '../../src/repositories/booking.repository';
 import { hashPassword, signAccessToken } from '../../src/utils/auth';
 import { disconnectTestDatabase, resetTestDatabase } from '../helpers/db';
 
@@ -262,35 +263,16 @@ describe('Bookings, Cancellation & Concurrency API (integration)', () => {
         }
       });
 
-      const origTransaction = prisma.$transaction.bind(prisma);
-      const txSpy = vi.spyOn(prisma, '$transaction').mockImplementationOnce(async (fn: unknown) => {
-        if (typeof fn === 'function') {
-          return origTransaction(async (tx) => {
-            const proxyTx = new Proxy(tx, {
-              get(target, prop) {
-                if (prop === 'booking') {
-                  return {
-                    ...target.booking,
-                    create: async () => {
-                      throw new Error('Simulated DB failure after seat decrement');
-                    }
-                  };
-                }
-                return Reflect.get(target, prop);
-              }
-            });
-            return fn(proxyTx);
-          });
-        }
-        return origTransaction(fn as never);
-      });
+      const insertSpy = vi
+        .spyOn(bookingRepository, 'insertBookingRecord')
+        .mockRejectedValueOnce(new Error('Simulated DB failure after seat decrement'));
 
       const res = await request(app)
         .post(`/api/events/${event.id}/book`)
         .set('Authorization', `Bearer ${userOneToken}`)
         .send({ tickets: 4 });
 
-      txSpy.mockRestore();
+      insertSpy.mockRestore();
 
       expect(res.status).toBe(500);
 
@@ -456,34 +438,15 @@ describe('Bookings, Cancellation & Concurrency API (integration)', () => {
         }
       });
 
-      const origTransaction = prisma.$transaction.bind(prisma);
-      const txSpy = vi.spyOn(prisma, '$transaction').mockImplementationOnce(async (fn: unknown) => {
-        if (typeof fn === 'function') {
-          return origTransaction(async (tx) => {
-            const proxyTx = new Proxy(tx, {
-              get(target, prop) {
-                if (prop === 'event') {
-                  return {
-                    ...target.event,
-                    update: async () => {
-                      throw new Error('Simulated DB failure during seat restoration');
-                    }
-                  };
-                }
-                return Reflect.get(target, prop);
-              }
-            });
-            return fn(proxyTx);
-          });
-        }
-        return origTransaction(fn as never);
-      });
+      const restoreSpy = vi
+        .spyOn(bookingRepository, 'restoreSeatsOnCancel')
+        .mockRejectedValueOnce(new Error('Simulated DB failure during seat restoration'));
 
       const res = await request(app)
         .post(`/api/bookings/${booking.id}/cancel`)
         .set('Authorization', `Bearer ${userOneToken}`);
 
-      txSpy.mockRestore();
+      restoreSpy.mockRestore();
 
       expect(res.status).toBe(500);
 

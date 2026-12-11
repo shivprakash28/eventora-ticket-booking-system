@@ -174,16 +174,39 @@ export const eventRepository = {
   },
 
   async softDeleteEvent(id: string): Promise<Event | null> {
-    const existing = await prisma.event.findFirst({
-      where: { id, deletedAt: null }
-    });
-    if (!existing) {
-      return null;
-    }
+    return prisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<Event[]>`
+        SELECT * FROM "Event"
+        WHERE "id" = ${id}::uuid AND "deletedAt" IS NULL
+        FOR UPDATE
+      `;
+      const existing = locked[0];
+      if (!existing) {
+        return null;
+      }
 
-    return prisma.event.update({
-      where: { id },
-      data: { deletedAt: new Date() }
+      // Cancel any remaining CONFIRMED bookings atomically so no confirmed booking
+      // points to a deleted event while preserving full booking history.
+      const cancelledRows = await tx.$queryRaw<{ tickets: number }[]>`
+        UPDATE "Booking"
+        SET "status" = 'CANCELLED',
+            "cancelledAt" = NOW()
+        WHERE "eventId" = ${id}::uuid
+          AND "status" = 'CONFIRMED'
+        RETURNING "tickets"
+      `;
+
+      const ticketsToRestore = cancelledRows.reduce((sum, row) => sum + row.tickets, 0);
+
+      return tx.event.update({
+        where: { id },
+        data: {
+          deletedAt: new Date(),
+          ...(ticketsToRestore > 0
+            ? { seatsAvailable: { increment: ticketsToRestore } }
+            : {})
+        }
+      });
     });
   },
 

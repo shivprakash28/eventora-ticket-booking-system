@@ -1,5 +1,6 @@
 import { Role } from '@prisma/client';
 import { Router } from 'express';
+import { bookTicketsController } from '../controllers/booking.controller';
 import {
   addSeatsController,
   createEventController,
@@ -11,6 +12,7 @@ import {
 } from '../controllers/event.controller';
 import { authenticate, requireRole } from '../middleware/auth';
 import { validate } from '../middleware/validate';
+import { bookTicketsSchema } from '../validators/booking.validator';
 import {
   addSeatsSchema,
   createEventSchema,
@@ -48,6 +50,13 @@ eventRouter.delete(
   requireRole(Role.ADMIN),
   validate(eventIdParamSchema, 'params'),
   deleteEventController
+);
+
+eventRouter.post(
+  '/:id/book',
+  validate(eventIdParamSchema, 'params'),
+  validate(bookTicketsSchema),
+  bookTicketsController
 );
 
 eventRouter.post(
