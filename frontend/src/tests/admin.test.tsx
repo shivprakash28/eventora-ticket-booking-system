@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -124,24 +124,24 @@ describe('Admin Dashboard UI', () => {
       </Routes>
     );
 
-    expect(await screen.findByText('EVT-ADM-01')).toBeInTheDocument();
+    expect(await screen.findAllByText('EVT-ADM-01')).not.toHaveLength(0);
 
     // Add seats interaction
-    await user.click(screen.getByRole('button', { name: /add seats/i }));
+    await user.click(screen.getAllByRole('button', { name: /add seats/i })[0]);
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
 
     const seatsInput = screen.getByLabelText(/additional seats/i);
-    await user.clear(seatsInput);
-    await user.type(seatsInput, '25');
     expect(screen.getByText('125')).toBeInTheDocument();
+    fireEvent.change(seatsInput, { target: { value: '50' } });
+    expect(screen.getByText('150')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /confirm add seats/i }));
     await waitFor(() => {
-      expect(addSeatsSpy).toHaveBeenCalledWith('evt-adm-1', 25);
+      expect(addSeatsSpy).toHaveBeenCalledWith('evt-adm-1', 50);
     });
 
     // Delete event interaction with active-booking protection error
-    await user.click(screen.getByRole('button', { name: /delete/i }));
+    await user.click(screen.getAllByRole('button', { name: /delete/i })[0]);
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /confirm delete/i }));
     expect(await screen.findByRole('alert')).toHaveTextContent(

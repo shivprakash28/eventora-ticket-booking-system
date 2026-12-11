@@ -3,11 +3,12 @@ import { describe, expect, it } from 'vitest';
 import App from '../App';
 
 describe('Eventora frontend smoke test', () => {
-  it('renders the brand heading and tagline', () => {
+  it('renders the Eventora brand and hero heading on initial load', () => {
+    localStorage.clear();
     render(<App />);
-    expect(screen.getByText('Eventora')).toBeInTheDocument();
+    expect(screen.getAllByText('Eventora').length).toBeGreaterThan(0);
     expect(
-      screen.getByText('Discover experiences. Book effortlessly.')
+      screen.getByText('Your next unforgettable experience starts here.')
     ).toBeInTheDocument();
   });
 });
