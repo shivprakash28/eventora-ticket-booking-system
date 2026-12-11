@@ -176,8 +176,8 @@ describe('Event Discovery, Search, Details, Booking & Cancellation UI', () => {
 
     const plusBtn = screen.getByRole('button', { name: /increase ticket quantity/i });
     await user.click(plusBtn);
-    expect(screen.getByLabelText(/ticket quantity/i)).toHaveValue(2);
-    expect(screen.getByText(/1,500/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^ticket quantity$/i)).toHaveValue(2);
+    expect(screen.getAllByText(/1,500/)).not.toHaveLength(0);
 
     await user.click(screen.getByRole('button', { name: /book 2 tickets/i }));
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
