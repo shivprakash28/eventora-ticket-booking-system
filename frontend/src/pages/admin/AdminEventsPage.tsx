@@ -23,7 +23,7 @@ import { ApiClientError } from '../../services/apiClient';
 import { eventsApi } from '../../services/eventsApi';
 import { queryKeys } from '../../services/queryKeys';
 import { EVENT_CATEGORIES, EventDto } from '../../types/api';
-import { formatEventDateTime, formatINR, getAvailabilityMeta } from '../../utils/format';
+import { formatEventDate, formatINR, getAvailabilityMeta } from '../../utils/format';
 
 export function AdminEventsPage() {
   const queryClient = useQueryClient();
@@ -165,17 +165,17 @@ export function AdminEventsPage() {
           <>
             {/* Desktop Table */}
             <div className="hidden overflow-x-auto rounded-2xl border border-[#E2E8F0] bg-white shadow-xs md:block">
-              <table className="w-full border-collapse text-left text-sm">
-                <thead className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#64748B] uppercase">
+              <table className="w-full border-collapse text-left text-xs">
+                <thead className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[11px] font-semibold text-[#64748B] uppercase">
                   <tr>
-                    <th className="px-4 py-3.5">Event</th>
-                    <th className="px-4 py-3.5">Code</th>
-                    <th className="px-4 py-3.5">Category</th>
-                    <th className="px-4 py-3.5">Date</th>
-                    <th className="px-4 py-3.5">Price</th>
-                    <th className="px-4 py-3.5">Capacity</th>
-                    <th className="px-4 py-3.5">Status</th>
-                    <th className="px-4 py-3.5 text-right">Actions</th>
+                    <th className="px-2.5 py-3">Event</th>
+                    <th className="px-2 py-3">Code</th>
+                    <th className="px-2 py-3">Category</th>
+                    <th className="px-2 py-3">Date</th>
+                    <th className="px-2 py-3">Price</th>
+                    <th className="px-2 py-3">Seats</th>
+                    <th className="px-2 py-3">Status</th>
+                    <th className="px-2.5 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E2E8F0]">
@@ -187,41 +187,41 @@ export function AdminEventsPage() {
                     );
                     return (
                       <tr key={evt.id} className="hover:bg-slate-50/70">
-                        <td className="px-4 py-3.5">
-                          <div className="flex items-center gap-3">
+                        <td className="px-2.5 py-2.5">
+                          <div className="flex items-center gap-2">
                             <EventImage
                               src={evt.imageUrl}
                               category={evt.category}
                               alt={evt.name}
-                              className="h-11 w-16 shrink-0 rounded-lg"
+                              className="hidden h-9 w-12 shrink-0 rounded-lg xl:block"
                             />
-                            <div className="min-w-0 max-w-52">
+                            <div className="min-w-0 max-w-36">
                               <p className="truncate font-semibold text-[#111827]">{evt.name}</p>
-                              <p className="truncate text-xs text-[#64748B]">{evt.venue}</p>
+                              <p className="truncate text-[11px] text-[#64748B]">{evt.venue}</p>
                             </div>
                           </div>
                         </td>
-                        <td className="px-4 py-3.5 font-mono text-xs text-[#64748B]">
+                        <td className="whitespace-nowrap px-2 py-2.5 font-mono text-[11px] text-[#64748B]">
                           {evt.eventCode}
                         </td>
-                        <td className="px-4 py-3.5">
+                        <td className="whitespace-nowrap px-2 py-2.5">
                           <Badge tone="primary">{evt.category}</Badge>
                         </td>
-                        <td className="px-4 py-3.5 text-xs text-[#64748B]">
-                          {formatEventDateTime(evt.dateTime)}
+                        <td className="whitespace-nowrap px-2 py-2.5 text-[#64748B]">
+                          {formatEventDate(evt.dateTime)}
                         </td>
-                        <td className="px-4 py-3.5 font-semibold text-[#111827]">
+                        <td className="whitespace-nowrap px-2 py-2.5 font-semibold text-[#111827]">
                           {formatINR(evt.ticketPrice)}
                         </td>
-                        <td className="px-4 py-3.5 text-xs">
+                        <td className="whitespace-nowrap px-2 py-2.5">
                           <span className="font-bold text-[#111827]">{evt.seatsAvailable}</span> /{' '}
                           {evt.totalSeats}
                         </td>
-                        <td className="px-4 py-3.5">
+                        <td className="whitespace-nowrap px-2 py-2.5">
                           <Badge tone={availability.tone}>{availability.label}</Badge>
                         </td>
-                        <td className="px-4 py-3.5">
-                          <div className="flex items-center justify-end gap-1.5">
+                        <td className="whitespace-nowrap px-2.5 py-2.5">
+                          <div className="flex items-center justify-end gap-1">
                             <Link to={`/events/${evt.id}`} title="View">
                               <Button variant="ghost" size="sm" aria-label={`View ${evt.name}`}>
                                 <Eye className="h-4 w-4" aria-hidden="true" />
@@ -235,6 +235,7 @@ export function AdminEventsPage() {
                             <Button
                               variant="outline"
                               size="sm"
+                              aria-label={`Add seats for ${evt.name}`}
                               onClick={() => {
                                 setSeatsEvent(evt);
                                 setSeatsInput('25');
@@ -242,18 +243,19 @@ export function AdminEventsPage() {
                               }}
                             >
                               <PlusSquare className="h-3.5 w-3.5" aria-hidden="true" />
-                              Add Seats
+                              Seats
                             </Button>
                             <Button
                               variant="danger"
                               size="sm"
+                              aria-label={`Delete ${evt.name}`}
+                              title="Delete event"
                               onClick={() => {
                                 setDeleteEventTarget(evt);
                                 setDeleteError(null);
                               }}
                             >
                               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                              Delete
                             </Button>
                           </div>
                         </td>

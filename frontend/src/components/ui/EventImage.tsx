@@ -33,7 +33,6 @@ export function EventImage({ src, category, alt, className = '' }: EventImagePro
     <img
       src={imgSrc}
       alt={alt}
-      loading="lazy"
       onError={() => {
         if (imgSrc !== fallback) {
           setImgSrc(fallback);

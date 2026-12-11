@@ -89,16 +89,16 @@ describe('Event Discovery, Search, Details, Booking & Cancellation UI', () => {
   it('renders events, disables sold-out booking buttons, and executes backend search filters', async () => {
     const user = userEvent.setup();
     const searchSpy = vi.spyOn(eventsApi, 'search').mockImplementation(async (params) => {
-      if (params.category === 'Technology') {
-        return {
-          events: [sampleEvents[1]],
-          pagination: { page: 1, limit: 12, total: 1, totalPages: 1 }
-        };
-      }
       if (params.name === 'nonexistent') {
         return {
           events: [],
           pagination: { page: 1, limit: 12, total: 0, totalPages: 1 }
+        };
+      }
+      if (params.category === 'Technology') {
+        return {
+          events: [sampleEvents[1]],
+          pagination: { page: 1, limit: 12, total: 1, totalPages: 1 }
         };
       }
       return {

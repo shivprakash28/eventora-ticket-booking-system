@@ -7,7 +7,7 @@ import {
   SlidersHorizontal,
   X
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
@@ -49,6 +49,16 @@ export function HomePage() {
 
   const debouncedName = useDebounce(nameInput.trim(), 280);
   const debouncedVenue = useDebounce(venueInput.trim(), 280);
+  const lastExternalUrlCategoryRef = useRef(searchParams.get('category') ?? '');
+
+  // Keep category synced only when the URL searchParam changes externally (e.g. navbar menu)
+  useEffect(() => {
+    const urlCat = searchParams.get('category') ?? '';
+    if (urlCat !== lastExternalUrlCategoryRef.current) {
+      lastExternalUrlCategoryRef.current = urlCat;
+      setCategory(urlCat);
+    }
+  }, [searchParams]);
 
   // Sync URL query params cleanly when filter state changes
   useEffect(() => {
@@ -62,6 +72,7 @@ export function HomePage() {
     if (maxPrice) next.set('maxPrice', maxPrice);
     if (sortValue !== 'dateTime:asc') next.set('sort', sortValue);
     if (page > 1) next.set('page', String(page));
+    lastExternalUrlCategoryRef.current = category;
     setSearchParams(next, { replace: true });
   }, [
     debouncedName,
@@ -75,14 +86,6 @@ export function HomePage() {
     page,
     setSearchParams
   ]);
-
-  // Keep category synced if navigated via header menu link
-  useEffect(() => {
-    const urlCat = searchParams.get('category') ?? '';
-    if (urlCat !== category) {
-      setCategory(urlCat);
-    }
-  }, [searchParams, category]);
 
   const [sortBy, sortOrder] = sortValue.split(':') as [
     'dateTime' | 'ticketPrice' | 'name',
