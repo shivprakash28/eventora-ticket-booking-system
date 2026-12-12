@@ -1,0 +1,104 @@
+name: Eventora CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend:
+    name: Backend Lint, Typecheck, Tests & Build
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: eventora_app
+          POSTGRES_PASSWORD: eventora_ci_password
+          POSTGRES_DB: eventora_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+
+    defaults:
+      run:
+        working-directory: backend
+
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://eventora_app:eventora_ci_password@localhost:5432/eventora_test?schema=public
+      JWT_SECRET: ci-test-jwt-secret-key-at-least-32-characters
+      JWT_EXPIRES_IN: 1d
+      CORS_ORIGIN: http://localhost:5173
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        run: npm ci
+
+      - name: Generate Prisma Client
+        run: npx prisma generate
+
+      - name: Apply Prisma migrations to test DB
+        run: npx prisma migrate deploy
+
+      - name: Typecheck backend
+        run: npm run typecheck
+
+      - name: Lint backend
+        run: npm run lint
+
+      - name: Run backend unit & integration tests with coverage
+        run: npm run test:coverage
+
+      - name: Build backend
+        run: npm run build
+
+  frontend:
+    name: Frontend Lint, Typecheck, Tests & Build
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Typecheck frontend
+        run: npm run typecheck
+
+      - name: Lint frontend
+        run: npm run lint
+
+      - name: Run frontend unit & component tests
+        run: npm test
+
+      - name: Build frontend
+        run: npm run build

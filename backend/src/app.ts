@@ -12,6 +12,9 @@ import { eventRouter } from './routes/event.routes';
 export function createApp() {
   const app = express();
 
+  // Required behind Render/reverse proxies so express-rate-limit reads client IP accurately
+  app.set('trust proxy', 1);
+
   app.use(helmet());
 
   const allowedOrigins = (process.env.CORS_ORIGIN ?? 'http://localhost:5173')
