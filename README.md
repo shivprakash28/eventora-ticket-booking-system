@@ -251,17 +251,19 @@ Configuration files are included for zero-friction cloud deployment:
 
 ## My AI Usage
 
-### AI Tools Used
-- **Google Antigravity** (primary coding, TDD, PostgreSQL concurrency, UI implementation, and Playwright verification assistant)
-- **ChatGPT** (used for brainstorming, planning, and reviewing requirements/design tradeoffs)
+I used **ChatGPT** and **Google Antigravity** to develop Eventora.
 
-### How Each Tool Was Used
-- **ChatGPT**: Assisted with initial requirement breakdown, architecture brainstorming, and reviewing assessment edge cases before and during implementation.
-- **Google Antigravity**: Assisted with scaffolding the monorepo, writing RED-stage unit/integration/UI tests before implementation, implementing Express + Prisma + PostgreSQL transactional logic, building the Tailwind v4 React interface, diagnosing a category-filter URL sync bug caught by Playwright, and generating documentation templates.
+- **ChatGPT**: Helped me understand the assessment requirements, choose the technology stack, plan the architecture, divide the project into milestones, prepare implementation prompts, and review the development reports.
+- **Google Antigravity**: Helped me implement the application, write tests, configure PostgreSQL, debug errors, develop the frontend, and verify the application.
 
-### Manual Review, Verification & Workflow Impact
-- Every milestone was gated on executing real test suites (`Vitest`, `Supertest`, `React Testing Library`, `Playwright`) against real PostgreSQL 18 (`eventora_dev` and `eventora_test`) and visually inspecting captured screenshots.
-- Automated verification uncovered real defects (including lock-ordering asymmetry in cancellation, a category-filter `useEffect` race in `HomePage`, and desktop table overflow in `AdminEventsPage`), which were fixed and re-tested.
-- Raw unedited AI conversation transcripts are preserved in [`prompts/`](prompts/README.md).
+### Workflow & Reflections
 
-> **[CANDIDATE ACTION REQUIRED]**: Before submitting, replace or expand this paragraph with your own personal reflection in your own words on what you manually reviewed, problems you encountered, and how AI impacted your learning and workflow.
+I followed a milestone-based development approach rather than generating the entire project at once.
+
+One important example of AI-assisted review was identifying that the original event deletion policy could conflict with the assessment's booking cancellation rules. The implementation was subsequently corrected.
+
+This project introduced me to practical software engineering concepts such as test-driven development, database transactions, concurrency control, role-based authorization, and automated testing.
+
+I understand that using AI does not remove my responsibility to understand the implementation and verify its correctness.
+
+Raw, unedited AI conversation histories are preserved in [`prompts/`](prompts/README.md).
