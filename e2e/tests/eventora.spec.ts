@@ -139,32 +139,59 @@ test.describe('Eventora Full-Stack E2E & Responsive Verification', () => {
     await page.goto('/admin', { waitUntil: 'domcontentloaded' });
     await expect(page).toHaveURL('/');
 
-    // 8. Logout and login as seeded Admin
+    // 8. Logout, verify Admin Login navigation & normal USER rejection, then login as Admin
     await page.getByRole('button', { name: /e2e craftsperson/i }).click();
     await page.getByRole('banner').getByRole('button', { name: /sign out/i }).click();
     await expect(page).toHaveURL('/login');
+    await page.screenshot({ path: path.join(screenshotsDir, '01-login-desktop.png') });
+
+    await page.getByRole('link', { name: /admin login/i }).click();
+    await expect(page).toHaveURL('/admin/login');
+    await expect(page.getByRole('heading', { name: /admin login/i })).toBeVisible();
+    await assertNoHorizontalOverflow(page);
+    await page.screenshot({ path: path.join(screenshotsDir, '09-admin-login-desktop.png') });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await assertNoHorizontalOverflow(page);
+    await page.screenshot({ path: path.join(screenshotsDir, '09-admin-login-mobile.png') });
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    // Normal USER must be rejected on /admin/login
+    await page.getByLabel(/email address/i).fill(uniqueEmail);
+    await page.getByLabel(/^password$/i).fill('Password123!');
+    await page.getByRole('button', { name: /sign in as admin/i }).click();
+    await expect(page.getByRole('alert')).toContainText(/administrator privileges/i);
 
     const adminPassword = process.env.SEED_ADMIN_PASSWORD || 'Admin@Eventora2026';
     await page.getByLabel(/email address/i).fill('admin@eventora.local');
     await page.getByLabel(/^password$/i).fill(adminPassword);
-    await page.getByRole('button', { name: /sign in/i }).click();
-    await expect(
-      page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', {
-        name: /admin dashboard/i
-      })
-    ).toBeVisible();
+    await page.getByRole('button', { name: /sign in as admin/i }).click();
+    await expect(page).toHaveURL('/admin');
 
-    // 9. Admin Dashboard Overview & Event Management
-    await page.goto('/admin', { waitUntil: 'domcontentloaded' });
+    // 9. Admin Dashboard Overview & Event Management (Desktop, Tablet & Mobile)
     await expect(page.getByRole('heading', { name: /admin overview/i })).toBeVisible();
     await expect(page.getByText('Total Booking Value')).toBeVisible();
+    await assertNoHorizontalOverflow(page);
     await page.screenshot({ path: path.join(screenshotsDir, '07-admin-overview-desktop.png') });
+
+    await page.setViewportSize({ width: 768, height: 900 });
+    await assertNoHorizontalOverflow(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await assertNoHorizontalOverflow(page);
+    await page.screenshot({ path: path.join(screenshotsDir, '07-admin-overview-mobile.png') });
+    await page.setViewportSize({ width: 1440, height: 900 });
 
     await page.goto('/admin/events', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { name: /event management/i })).toBeVisible();
+    await assertNoHorizontalOverflow(page);
     await page.screenshot({ path: path.join(screenshotsDir, '08-admin-events-desktop.png') });
 
-    // 10. Create, Edit, Add Seats, and Delete an eligible event
+    await page.setViewportSize({ width: 390, height: 844 });
+    await assertNoHorizontalOverflow(page);
+    await page.screenshot({ path: path.join(screenshotsDir, '08-admin-events-mobile.png') });
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    // 10. Create, Edit, Add Seats, and Delete an eligible event (with live preview screenshot)
     const e2eCode = `EVT-E2E-${Date.now().toString().slice(-5)}`;
     await page.goto('/admin/events/new', { waitUntil: 'domcontentloaded' });
     await page.getByLabel(/event code/i).fill(e2eCode);
@@ -178,6 +205,15 @@ test.describe('Eventora Full-Stack E2E & Responsive Verification', () => {
     await page.getByLabel(/date and time/i).fill(nextWeekLocal);
     await page.getByLabel(/ticket price/i).fill('999');
     await page.getByLabel(/total seats/i).fill('50');
+
+    await assertNoHorizontalOverflow(page);
+    await page.screenshot({ path: path.join(screenshotsDir, '10-admin-create-event-desktop.png') });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await assertNoHorizontalOverflow(page);
+    await page.screenshot({ path: path.join(screenshotsDir, '10-admin-create-event-mobile.png') });
+    await page.setViewportSize({ width: 1440, height: 900 });
+
     await page.getByRole('button', { name: /create event/i }).click();
 
     await expect(page).toHaveURL('/admin/events');
@@ -195,7 +231,7 @@ test.describe('Eventora Full-Stack E2E & Responsive Verification', () => {
     const updatedRow = page.locator('tr', { hasText: e2eCode });
     await updatedRow.getByRole('button', { name: /add seats/i }).click();
     await page.getByRole('button', { name: /confirm add seats/i }).click();
-    await expect(updatedRow.getByText(/75/)).toBeVisible();
+    await expect(updatedRow.getByText('75', { exact: true })).toBeVisible();
 
     // Delete the eligible event
     await updatedRow.getByRole('button', { name: /delete/i }).click();

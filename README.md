@@ -25,14 +25,14 @@ Eventora is a full-stack Event Ticket Booking System engineered with **Test-Driv
 
 ## Core Features
 
-- **Authentication & RBAC**: JWT authentication (`bcryptjs` password hashing), public registration strictly scoped to `USER` (prevents privilege escalation), rate-limited auth endpoints, expired token handling, and `USER` / `ADMIN` route guards on both backend and frontend.
+- **Authentication & RBAC**: JWT authentication (`bcryptjs` password hashing), public registration strictly scoped to `USER` (prevents privilege escalation), dedicated **Admin Login** portal (`/admin/login`) rejecting non-admin roles while preserving backend RBAC, rate-limited auth endpoints, expired token handling, and `USER` / `ADMIN` route guards on both backend and frontend.
 - **Event Discovery & Search**: Protected upcoming events feed, category chips across 7 categories (`Music`, `Technology`, `Sports`, `Theatre`, `Comedy`, `Workshops`, `Conferences`), debounced backend search by name and venue, date range & INR price range filters, deterministic sorting, pagination, and URL query synchronization.
 - **Concurrency-Safe Booking & Cancellation**:
   - Atomic PostgreSQL transactions with canonical `Event -> Booking` row locking (`SELECT ... FOR UPDATE`) and conditional seat updates (`WHERE "seatsAvailable" >= $tickets AND "dateTime" > NOW() AND "deletedAt" IS NULL`).
   - Server-side `Prisma.Decimal` pricing and price snapshotting (`unitPrice`, `totalPrice`) so later event price updates never alter historical bookings.
   - Owner-only booking cancellation before event start with atomic double-cancellation protection (`WHERE status = 'CONFIRMED'`).
 - **Digital Booking Pass**: Printable (`Print / Save as PDF`) ticket pass displaying booking reference, event metadata, ticket count, total booking value, and a display-only reference pattern.
-- **Admin Dashboard**: Protected sidebar workspace featuring real PostgreSQL analytics (`Total Booking Value`, category distribution, popular events), event CRUD, live-preview seat additions (`POST /api/events/:id/add-seats`), and compliant deletion protection (`409` if upcoming confirmed bookings exist).
+- **Admin Dashboard**: Protected dark-navy sidebar workspace featuring real PostgreSQL analytics (`Total Booking Value`, category donut chart, popular events horizontal bar chart), event CRUD with live discovery card preview, seat capacity additions (`POST /api/events/:id/add-seats`), and compliant deletion protection (`409` if upcoming confirmed bookings exist).
 
 ---
 
@@ -45,6 +45,10 @@ Eventora is a full-stack Event Ticket Booking System engineered with **Test-Driv
 ---
 
 ## Application Screenshots
+
+| User Login | Admin Login |
+| :---: | :---: |
+| ![User Login](docs/screenshots/01-login-desktop.png) | ![Admin Login](docs/screenshots/09-admin-login-desktop.png) |
 
 | Discovery Homepage (Desktop) | Discovery Homepage (Mobile 390px) |
 | :---: | :---: |
@@ -61,6 +65,10 @@ Eventora is a full-stack Event Ticket Booking System engineered with **Test-Driv
 | Admin Overview (Live DB Analytics) | Admin Event Management |
 | :---: | :---: |
 | ![Admin Overview](docs/screenshots/07-admin-overview-desktop.png) | ![Admin Event Management](docs/screenshots/08-admin-events-desktop.png) |
+
+| Create Event & Live Preview | Mobile Admin Console |
+| :---: | :---: |
+| ![Create Event](docs/screenshots/10-admin-create-event-desktop.png) | ![Mobile Event Management](docs/screenshots/08-admin-events-mobile.png) |
 
 ---
 
