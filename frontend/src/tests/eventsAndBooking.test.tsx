@@ -88,6 +88,7 @@ describe('Event Discovery, Search, Details, Booking & Cancellation UI', () => {
 
   it('renders events, disables sold-out booking buttons, and executes backend search filters', async () => {
     const user = userEvent.setup();
+    vi.spyOn(eventsApi, 'listUpcoming').mockResolvedValue({ events: sampleEvents });
     const searchSpy = vi.spyOn(eventsApi, 'search').mockImplementation(async (params) => {
       if (params.name === 'nonexistent') {
         return {
