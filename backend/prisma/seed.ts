@@ -487,6 +487,9 @@ export async function seedDatabase(
       adminEmail: admin.email,
       demoEmail: demoUser.email
     };
+  }, {
+    maxWait: 15000,
+    timeout: 60000
   });
 
   if (env.NODE_ENV !== 'test') {
