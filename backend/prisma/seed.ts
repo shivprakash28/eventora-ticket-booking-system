@@ -3,9 +3,131 @@ import { BookingStatus, Prisma, PrismaClient, Role } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import dotenv from 'dotenv';
 
-dotenv.config({ path: path.resolve(process.cwd(), '.env') });
+const DEV_DEFAULT_ADMIN_EMAIL = 'admin@eventora.local';
+const DEV_DEFAULT_ADMIN_PASSWORD = 'Admin@Eventora2026';
+const DEV_DEFAULT_DEMO_EMAIL = 'ananya@eventora.local';
+const DEV_DEFAULT_DEMO_PASSWORD = 'Demo@Eventora2026';
+const DEV_FALLBACK_PASSWORDS = new Set([DEV_DEFAULT_ADMIN_PASSWORD, DEV_DEFAULT_DEMO_PASSWORD]);
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const prisma = new PrismaClient();
+export interface SeedConfig {
+  isProduction: boolean;
+  adminName: string;
+  adminEmail: string;
+  adminPassword: string;
+  demoName: string;
+  demoEmail: string;
+  demoPassword: string;
+}
+
+export interface SeedResult {
+  eventsSeeded: number;
+  adminEmail: string;
+  demoEmail: string;
+}
+
+function assertValidEmail(value: string, label: string): string {
+  const normalized = value.trim().toLowerCase();
+  if (!normalized || !EMAIL_PATTERN.test(normalized)) {
+    throw new Error(`${label} must be a valid email address`);
+  }
+  return normalized;
+}
+
+export function validateStrongPassword(password: string, label: string): void {
+  if (DEV_FALLBACK_PASSWORDS.has(password)) {
+    throw new Error(`${label} cannot reuse development fallback passwords in production`);
+  }
+  if (password.length < 12) {
+    throw new Error(`${label} must be at least 12 characters long in production`);
+  }
+  if (
+    !/[A-Z]/.test(password) ||
+    !/[a-z]/.test(password) ||
+    !/[0-9]/.test(password) ||
+    !/[^A-Za-z0-9]/.test(password)
+  ) {
+    throw new Error(
+      `${label} must include uppercase, lowercase, numeric, and special characters in production`
+    );
+  }
+}
+
+export function resolveSeedConfig(env: NodeJS.ProcessEnv = process.env): SeedConfig {
+  const isProduction = env.NODE_ENV === 'production';
+  const adminName = env.SEED_ADMIN_NAME?.trim() || 'Eventora Admin';
+  const demoName = env.SEED_DEMO_NAME?.trim() || 'Ananya Rao';
+
+  if (isProduction) {
+    const rawAdminEmail = env.SEED_ADMIN_EMAIL?.trim();
+    if (!rawAdminEmail) {
+      throw new Error('SEED_ADMIN_EMAIL must be explicitly provided in production');
+    }
+    const adminPassword = env.SEED_ADMIN_PASSWORD;
+    if (!adminPassword) {
+      throw new Error('SEED_ADMIN_PASSWORD must be explicitly provided in production');
+    }
+    const demoPassword = env.SEED_DEMO_PASSWORD;
+    if (!demoPassword) {
+      throw new Error('SEED_DEMO_PASSWORD must be explicitly provided in production');
+    }
+
+    const adminEmail = assertValidEmail(rawAdminEmail, 'SEED_ADMIN_EMAIL');
+    const demoEmail = assertValidEmail(
+      env.SEED_DEMO_EMAIL?.trim() || DEV_DEFAULT_DEMO_EMAIL,
+      'SEED_DEMO_EMAIL'
+    );
+
+    if (adminEmail === demoEmail) {
+      throw new Error('SEED_ADMIN_EMAIL and SEED_DEMO_EMAIL must be distinct email addresses');
+    }
+
+    validateStrongPassword(adminPassword, 'SEED_ADMIN_PASSWORD');
+    validateStrongPassword(demoPassword, 'SEED_DEMO_PASSWORD');
+
+    return {
+      isProduction,
+      adminName,
+      adminEmail,
+      adminPassword,
+      demoName,
+      demoEmail,
+      demoPassword
+    };
+  }
+
+  const adminEmail = assertValidEmail(
+    env.SEED_ADMIN_EMAIL?.trim() || DEV_DEFAULT_ADMIN_EMAIL,
+    'SEED_ADMIN_EMAIL'
+  );
+  const demoEmail = assertValidEmail(
+    env.SEED_DEMO_EMAIL?.trim() || DEV_DEFAULT_DEMO_EMAIL,
+    'SEED_DEMO_EMAIL'
+  );
+
+  if (adminEmail === demoEmail) {
+    throw new Error('SEED_ADMIN_EMAIL and SEED_DEMO_EMAIL must be distinct email addresses');
+  }
+
+  const adminPassword = env.SEED_ADMIN_PASSWORD || DEV_DEFAULT_ADMIN_PASSWORD;
+  const demoPassword = env.SEED_DEMO_PASSWORD || DEV_DEFAULT_DEMO_PASSWORD;
+
+  if (!env.SEED_ADMIN_PASSWORD && env.NODE_ENV !== 'test') {
+    console.warn(
+      `SEED_ADMIN_PASSWORD not set — using development-only seed password for ${adminEmail}`
+    );
+  }
+
+  return {
+    isProduction,
+    adminName,
+    adminEmail,
+    adminPassword,
+    demoName,
+    demoEmail,
+    demoPassword
+  };
+}
 
 function daysFromNow(days: number, hour = 19): Date {
   const date = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
@@ -13,47 +135,8 @@ function daysFromNow(days: number, hour = 19): Date {
   return date;
 }
 
-async function main() {
-  if (process.env.NODE_ENV === 'production' && !process.env.SEED_ADMIN_PASSWORD) {
-    throw new Error('SEED_ADMIN_PASSWORD must be explicitly provided in production');
-  }
-
-  const adminName = process.env.SEED_ADMIN_NAME || 'Eventora Admin';
-  const adminEmail = (process.env.SEED_ADMIN_EMAIL || 'admin@eventora.local').toLowerCase();
-  const adminPassword = process.env.SEED_ADMIN_PASSWORD || 'Admin@Eventora2026';
-
-  if (!process.env.SEED_ADMIN_PASSWORD) {
-    console.warn(
-      'SEED_ADMIN_PASSWORD not set in .env — using development-only seed password for admin@eventora.local'
-    );
-  }
-
-  const adminHash = await bcrypt.hash(adminPassword, 10);
-  const demoUserHash = await bcrypt.hash('Demo@Eventora2026', 10);
-
-  const admin = await prisma.user.upsert({
-    where: { email: adminEmail },
-    update: { name: adminName, role: Role.ADMIN },
-    create: {
-      name: adminName,
-      email: adminEmail,
-      passwordHash: adminHash,
-      role: Role.ADMIN
-    }
-  });
-
-  const demoUser = await prisma.user.upsert({
-    where: { email: 'ananya@eventora.local' },
-    update: {},
-    create: {
-      name: 'Ananya Rao',
-      email: 'ananya@eventora.local',
-      passwordHash: demoUserHash,
-      role: Role.USER
-    }
-  });
-
-  const eventsData = [
+function buildEventsData() {
+  return [
     {
       eventCode: 'EVT-BLR-MUS-01',
       name: 'Indiranagar Indie & Synthwave Live',
@@ -263,26 +346,71 @@ async function main() {
       imageUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&w=1200&q=80'
     }
   ];
+}
 
-  const seededEvents: Record<string, { id: string; ticketPrice: Prisma.Decimal }> = {};
+export async function seedDatabase(
+  prismaClient: PrismaClient,
+  env: NodeJS.ProcessEnv = process.env
+): Promise<SeedResult> {
+  const config = resolveSeedConfig(env);
+  const eventsData = buildEventsData();
 
-  for (const evt of eventsData) {
-    const upserted = await prisma.event.upsert({
-      where: { eventCode: evt.eventCode },
-      update: {
-        name: evt.name,
-        description: evt.description,
-        venue: evt.venue,
-        category: evt.category,
-        dateTime: evt.dateTime,
-        ticketPrice: new Prisma.Decimal(evt.ticketPrice.toFixed(2)),
-        totalSeats: evt.totalSeats,
-        seatsAvailable: evt.seatsAvailable,
-        imageUrl: evt.imageUrl,
-        deletedAt: null
-      },
-      create: {
-        eventCode: evt.eventCode,
+  // Hash passwords outside the database transaction so CPU work never holds DB locks open.
+  const [adminHash, demoUserHash] = await Promise.all([
+    bcrypt.hash(config.adminPassword, 10),
+    bcrypt.hash(config.demoPassword, 10)
+  ]);
+
+  const result = await prismaClient.$transaction(async (tx) => {
+    const existingAdminCandidate = await tx.user.findUnique({
+      where: { email: config.adminEmail }
+    });
+    if (existingAdminCandidate && existingAdminCandidate.role !== Role.ADMIN) {
+      throw new Error(
+        `Refusing to promote existing non-admin user (${config.adminEmail}) to ADMIN`
+      );
+    }
+
+    const admin = existingAdminCandidate
+      ? config.isProduction
+        ? existingAdminCandidate
+        : await tx.user.update({
+            where: { id: existingAdminCandidate.id },
+            data: { name: config.adminName }
+          })
+      : await tx.user.create({
+          data: {
+            name: config.adminName,
+            email: config.adminEmail,
+            passwordHash: adminHash,
+            role: Role.ADMIN
+          }
+        });
+
+    const existingDemoCandidate = await tx.user.findUnique({
+      where: { email: config.demoEmail }
+    });
+    if (existingDemoCandidate && existingDemoCandidate.role === Role.ADMIN) {
+      throw new Error(
+        `Refusing to treat existing ADMIN user (${config.demoEmail}) as the demo USER account`
+      );
+    }
+
+    const demoUser =
+      existingDemoCandidate ??
+      (await tx.user.create({
+        data: {
+          name: config.demoName,
+          email: config.demoEmail,
+          passwordHash: demoUserHash,
+          role: Role.USER
+        }
+      }));
+
+    const seededEvents: Record<string, { id: string; ticketPrice: Prisma.Decimal }> = {};
+
+    for (const evt of eventsData) {
+      const eventPayload = {
         name: evt.name,
         description: evt.description,
         venue: evt.venue,
@@ -292,69 +420,93 @@ async function main() {
         totalSeats: evt.totalSeats,
         seatsAvailable: evt.seatsAvailable,
         imageUrl: evt.imageUrl
+      };
+
+      const upserted = await tx.event.upsert({
+        where: { eventCode: evt.eventCode },
+        // In production, preserve live seat inventory, schedules, prices, and soft-deletes.
+        update: config.isProduction ? {} : { ...eventPayload, deletedAt: null },
+        create: {
+          eventCode: evt.eventCode,
+          ...eventPayload
+        }
+      });
+      seededEvents[evt.eventCode] = { id: upserted.id, ticketPrice: upserted.ticketPrice };
+    }
+
+    // Create sample bookings for the demo user so My Bookings shows upcoming, past, and cancelled states.
+    const upcomingEvt = seededEvents['EVT-BLR-MUS-01'];
+    const pastEvt = seededEvents['EVT-BLR-PAST-16'];
+    const workshopEvt = seededEvents['EVT-BLR-WRK-07'];
+
+    await tx.booking.upsert({
+      where: { bookingReference: 'EVT-DEMO-UP01' },
+      update: {},
+      create: {
+        bookingReference: 'EVT-DEMO-UP01',
+        userId: demoUser.id,
+        eventId: upcomingEvt.id,
+        tickets: 2,
+        unitPrice: upcomingEvt.ticketPrice,
+        totalPrice: upcomingEvt.ticketPrice.mul(2),
+        status: BookingStatus.CONFIRMED
       }
     });
-    seededEvents[evt.eventCode] = { id: upserted.id, ticketPrice: upserted.ticketPrice };
+
+    await tx.booking.upsert({
+      where: { bookingReference: 'EVT-DEMO-PA02' },
+      update: {},
+      create: {
+        bookingReference: 'EVT-DEMO-PA02',
+        userId: demoUser.id,
+        eventId: pastEvt.id,
+        tickets: 1,
+        unitPrice: pastEvt.ticketPrice,
+        totalPrice: pastEvt.ticketPrice,
+        status: BookingStatus.CONFIRMED
+      }
+    });
+
+    await tx.booking.upsert({
+      where: { bookingReference: 'EVT-DEMO-CN03' },
+      update: {},
+      create: {
+        bookingReference: 'EVT-DEMO-CN03',
+        userId: demoUser.id,
+        eventId: workshopEvt.id,
+        tickets: 1,
+        unitPrice: workshopEvt.ticketPrice,
+        totalPrice: workshopEvt.ticketPrice,
+        status: BookingStatus.CANCELLED,
+        cancelledAt: new Date()
+      }
+    });
+
+    return {
+      eventsSeeded: eventsData.length,
+      adminEmail: admin.email,
+      demoEmail: demoUser.email
+    };
+  });
+
+  if (env.NODE_ENV !== 'test') {
+    console.info(
+      `Seeded ${result.eventsSeeded} events, admin (${result.adminEmail}), and demo user (${result.demoEmail}).`
+    );
   }
 
-  // Create sample bookings for the demo user so My Bookings shows upcoming, past, and cancelled states.
-  const upcomingEvt = seededEvents['EVT-BLR-MUS-01'];
-  const pastEvt = seededEvents['EVT-BLR-PAST-16'];
-  const workshopEvt = seededEvents['EVT-BLR-WRK-07'];
-
-  await prisma.booking.upsert({
-    where: { bookingReference: 'EVT-DEMO-UP01' },
-    update: {},
-    create: {
-      bookingReference: 'EVT-DEMO-UP01',
-      userId: demoUser.id,
-      eventId: upcomingEvt.id,
-      tickets: 2,
-      unitPrice: upcomingEvt.ticketPrice,
-      totalPrice: upcomingEvt.ticketPrice.mul(2),
-      status: BookingStatus.CONFIRMED
-    }
-  });
-
-  await prisma.booking.upsert({
-    where: { bookingReference: 'EVT-DEMO-PA02' },
-    update: {},
-    create: {
-      bookingReference: 'EVT-DEMO-PA02',
-      userId: demoUser.id,
-      eventId: pastEvt.id,
-      tickets: 1,
-      unitPrice: pastEvt.ticketPrice,
-      totalPrice: pastEvt.ticketPrice,
-      status: BookingStatus.CONFIRMED
-    }
-  });
-
-  await prisma.booking.upsert({
-    where: { bookingReference: 'EVT-DEMO-CN03' },
-    update: {},
-    create: {
-      bookingReference: 'EVT-DEMO-CN03',
-      userId: demoUser.id,
-      eventId: workshopEvt.id,
-      tickets: 1,
-      unitPrice: workshopEvt.ticketPrice,
-      totalPrice: workshopEvt.ticketPrice,
-      status: BookingStatus.CANCELLED,
-      cancelledAt: new Date()
-    }
-  });
-
-  console.info(
-    `Seeded ${eventsData.length} events, admin (${admin.email}), and demo user (${demoUser.email}).`
-  );
+  return result;
 }
 
-main()
-  .catch((err) => {
-    console.error('Seed failed:', err);
-    process.exitCode = 1;
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });
+if (!process.env.VITEST && require.main === module) {
+  dotenv.config({ path: path.resolve(process.cwd(), '.env') });
+  const prisma = new PrismaClient();
+  seedDatabase(prisma, process.env)
+    .catch((err) => {
+      console.error('Seed failed:', err);
+      process.exitCode = 1;
+    })
+    .finally(async () => {
+      await prisma.$disconnect();
+    });
+}

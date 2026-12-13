@@ -172,7 +172,22 @@ To also apply migrations to the test database (`backend/.env.test`):
 node -e "require('dotenv').config({ path: 'backend/.env.test', override: true }); require('child_process').execSync('npx --prefix backend prisma migrate deploy', { stdio: 'inherit' });"
 ```
 
-The development seed script creates 16 Bengaluru events across all 7 categories (including 1 sold-out and 1 past event), a regular demo user (`ananya@eventora.local`), and an admin account (`SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` from `backend/.env`, or `admin@eventora.local` in non-production development).
+The seed script creates 16 Bengaluru events across all 7 categories (including 1 sold-out and 1 past event), 3 sample bookings, a demo user (`SEED_DEMO_EMAIL`, defaulting to `ananya@eventora.local`), and an admin account (`SEED_ADMIN_EMAIL`, defaulting to `admin@eventora.local` in non-production development).
+
+In **production (`NODE_ENV=production`)**:
+- `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, and `SEED_DEMO_PASSWORD` are strictly required (no hardcoded fallback passwords).
+- Passwords must be at least 12 characters long and include uppercase, lowercase, numeric, and special characters.
+- Seeding runs inside a database transaction, never promotes an existing `USER` account to `ADMIN`, and preserves existing users, `seatsAvailable`, event dates, soft-deleted events, and existing bookings across repeated runs.
+
+To seed a production database safely (for example, once after `npx prisma migrate deploy`):
+
+```bash
+NODE_ENV=production \
+SEED_ADMIN_EMAIL="<production-admin-email>" \
+SEED_ADMIN_PASSWORD="<strong-12+-char-admin-password>" \
+SEED_DEMO_PASSWORD="<strong-12+-char-demo-password>" \
+npm --prefix backend run prisma:seed
+```
 
 ---
 
@@ -238,6 +253,7 @@ Configuration files are included for zero-friction cloud deployment:
      - `JWT_SECRET=<strong-random-32+-char-secret>`
      - `JWT_EXPIRES_IN=1d`
      - `CORS_ORIGIN=<your-vercel-frontend-url>` (e.g., `https://eventora.vercel.app`)
+     - Optional initial production seeding variables (if running `npm run prisma:seed` once): `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_DEMO_PASSWORD` (strong 12+ character passwords required; repeated runs will not overwrite live seats, dates, or bookings)
    - Note: `app.set('trust proxy', 1)` is configured in `backend/src/app.ts` for Render's proxy.
 3. **Vercel Frontend** ([frontend/vercel.json](frontend/vercel.json)):
    - Import the repository in Vercel with **Root Directory** set to `frontend`.
