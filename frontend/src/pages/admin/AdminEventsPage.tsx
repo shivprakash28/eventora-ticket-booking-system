@@ -5,7 +5,8 @@ import {
   Plus,
   PlusSquare,
   Search,
-  Trash2
+  Trash2,
+  X
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -31,6 +32,7 @@ export function AdminEventsPage() {
 
   const [searchTerm, setSearchTerm] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
 
   const [seatsEvent, setSeatsEvent] = useState<EventDto | null>(null);
   const [seatsInput, setSeatsInput] = useState('25');
@@ -87,9 +89,17 @@ export function AdminEventsPage() {
         evt.name.toLowerCase().includes(term) ||
         evt.eventCode.toLowerCase().includes(term) ||
         evt.venue.toLowerCase().includes(term);
-      return matchesCategory && matchesTerm;
+      const statusLabel = getAvailabilityMeta(
+        evt.seatsAvailable,
+        evt.totalSeats,
+        evt.dateTime
+      ).label;
+      const matchesStatus = !statusFilter || statusLabel === statusFilter;
+      return matchesCategory && matchesTerm && matchesStatus;
     });
-  }, [eventsQuery.data, searchTerm, categoryFilter]);
+  }, [eventsQuery.data, searchTerm, categoryFilter, statusFilter]);
+
+  const hasFilters = Boolean(searchTerm || categoryFilter || statusFilter);
 
   const parsedAdditionalSeats = Math.floor(Number(seatsInput));
   const isValidAdditionalSeats =
@@ -99,48 +109,85 @@ export function AdminEventsPage() {
     <AdminLayout>
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#111827]">Event Management</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-[#0F172A] sm:text-3xl">
+            Event Management
+          </h1>
           <p className="mt-1 text-sm text-[#64748B]">
-            Create, edit, expand seat capacity, or safely archive eligible events.
+            Search, update pricing or schedules, expand capacity, and archive eligible events.
           </p>
         </div>
         <Link to="/admin/events/new">
-          <Button>
+          <Button className="bg-[#6C5CE7] hover:bg-[#5A4AD1]">
             <Plus className="h-4 w-4" aria-hidden="true" />
             Create Event
           </Button>
         </Link>
       </div>
 
-      {/* Filter Bar */}
-      <div className="mt-6 flex flex-col gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:flex-row">
+      {/* Filter Toolbar */}
+      <div className="mt-6 flex flex-col gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 shadow-xs lg:flex-row lg:items-center">
         <div className="relative flex-1">
           <Search
-            className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#64748B]"
+            className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#64748B]"
             aria-hidden="true"
           />
           <input
             type="search"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Filter by code, name, or venue..."
+            placeholder="Search by event code, name, or venue..."
             aria-label="Filter admin events"
-            className="h-10 w-full rounded-[10px] border border-[#E2E8F0] bg-white pl-9 pr-3 text-sm focus:border-[#6D5DFB] focus:outline-none"
+            className="h-10 w-full rounded-[11px] border border-[#E2E8F0] bg-[#F8FAFC] pl-10 pr-3 text-sm text-[#111827] transition-colors focus:border-[#6C5CE7] focus:bg-white focus:outline-none"
           />
         </div>
-        <select
-          aria-label="Filter by category"
-          value={categoryFilter}
-          onChange={(e) => setCategoryFilter(e.target.value)}
-          className="h-10 rounded-[10px] border border-[#E2E8F0] bg-white px-3 text-sm focus:border-[#6D5DFB] focus:outline-none sm:w-48"
-        >
-          <option value="">All Categories</option>
-          {EVENT_CATEGORIES.map((cat) => (
-            <option key={cat} value={cat}>
-              {cat}
-            </option>
-          ))}
-        </select>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <select
+            aria-label="Filter by category"
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            className="h-10 rounded-[11px] border border-[#E2E8F0] bg-white px-3 text-sm text-[#111827] focus:border-[#6C5CE7] focus:outline-none"
+          >
+            <option value="">All Categories</option>
+            {EVENT_CATEGORIES.map((cat) => (
+              <option key={cat} value={cat}>
+                {cat}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Filter by status"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="h-10 rounded-[11px] border border-[#E2E8F0] bg-white px-3 text-sm text-[#111827] focus:border-[#6C5CE7] focus:outline-none"
+          >
+            <option value="">All Statuses</option>
+            <option value="Available">Available</option>
+            <option value="Limited seats">Limited seats</option>
+            <option value="Sold out">Sold out</option>
+            <option value="Event started">Event started</option>
+          </select>
+
+          {hasFilters && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setSearchTerm('');
+                setCategoryFilter('');
+                setStatusFilter('');
+              }}
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+              Reset
+            </Button>
+          )}
+
+          <span className="ml-auto rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-[#64748B]">
+            {filteredEvents.length} {filteredEvents.length === 1 ? 'event' : 'events'}
+          </span>
+        </div>
       </div>
 
       <div className="mt-6">
@@ -154,7 +201,7 @@ export function AdminEventsPage() {
         ) : filteredEvents.length === 0 ? (
           <EmptyState
             title="No events match your filter"
-            description="Create a new event or clear your search filter."
+            description="Create a new event or clear your current search filters."
             action={
               <Link to="/admin/events/new">
                 <Button>Create Event</Button>
@@ -166,16 +213,15 @@ export function AdminEventsPage() {
             {/* Desktop Table */}
             <div className="hidden overflow-x-auto rounded-2xl border border-[#E2E8F0] bg-white shadow-xs md:block">
               <table className="w-full border-collapse text-left text-xs">
-                <thead className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[11px] font-semibold text-[#64748B] uppercase">
+                <thead className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[11px] font-semibold tracking-wider text-[#64748B] uppercase">
                   <tr>
-                    <th className="px-2.5 py-3">Event</th>
-                    <th className="px-2 py-3">Code</th>
-                    <th className="px-2 py-3">Category</th>
-                    <th className="px-2 py-3">Date</th>
-                    <th className="px-2 py-3">Price</th>
-                    <th className="px-2 py-3">Seats</th>
-                    <th className="px-2 py-3">Status</th>
-                    <th className="px-2.5 py-3 text-right">Actions</th>
+                    <th className="px-3.5 py-3.5">Event</th>
+                    <th className="px-2.5 py-3.5">Category</th>
+                    <th className="px-2.5 py-3.5">Date</th>
+                    <th className="px-2.5 py-3.5">Price</th>
+                    <th className="px-2.5 py-3.5">Availability</th>
+                    <th className="px-2.5 py-3.5">Status</th>
+                    <th className="px-3.5 py-3.5 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E2E8F0]">
@@ -185,56 +231,96 @@ export function AdminEventsPage() {
                       evt.totalSeats,
                       evt.dateTime
                     );
+                    const barColor =
+                      availability.tone === 'danger'
+                        ? 'bg-[#DC2626]'
+                        : availability.tone === 'warning'
+                          ? 'bg-[#D97706]'
+                          : availability.tone === 'success'
+                            ? 'bg-[#16A34A]'
+                            : 'bg-slate-400';
+
                     return (
-                      <tr key={evt.id} className="hover:bg-slate-50/70">
-                        <td className="px-2.5 py-2.5">
-                          <div className="flex items-center gap-2">
+                      <tr key={evt.id} className="transition-colors hover:bg-slate-50/80">
+                        <td className="px-3.5 py-3">
+                          <div className="flex items-center gap-3">
                             <EventImage
                               src={evt.imageUrl}
                               category={evt.category}
                               alt={evt.name}
-                              className="hidden h-9 w-12 shrink-0 rounded-lg xl:block"
+                              className="h-11 w-16 shrink-0 rounded-lg border border-slate-200/70"
                             />
-                            <div className="min-w-0 max-w-36">
-                              <p className="truncate font-semibold text-[#111827]">{evt.name}</p>
-                              <p className="truncate text-[11px] text-[#64748B]">{evt.venue}</p>
+                            <div className="min-w-0 max-w-56">
+                              <p className="truncate text-sm font-semibold text-[#0F172A]">
+                                {evt.name}
+                              </p>
+                              <div className="mt-0.5 flex items-center gap-2 text-[11px] text-[#64748B]">
+                                <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono font-medium text-[#0F172A]">
+                                  {evt.eventCode}
+                                </span>
+                                <span className="truncate">{evt.venue}</span>
+                              </div>
                             </div>
                           </div>
                         </td>
-                        <td className="whitespace-nowrap px-2 py-2.5 font-mono text-[11px] text-[#64748B]">
-                          {evt.eventCode}
-                        </td>
-                        <td className="whitespace-nowrap px-2 py-2.5">
+                        <td className="whitespace-nowrap px-2.5 py-3">
                           <Badge tone="primary">{evt.category}</Badge>
                         </td>
-                        <td className="whitespace-nowrap px-2 py-2.5 text-[#64748B]">
+                        <td className="whitespace-nowrap px-2.5 py-3 font-medium text-[#64748B]">
                           {formatEventDate(evt.dateTime)}
                         </td>
-                        <td className="whitespace-nowrap px-2 py-2.5 font-semibold text-[#111827]">
+                        <td className="whitespace-nowrap px-2.5 py-3 font-bold tabular-nums text-[#0F172A]">
                           {formatINR(evt.ticketPrice)}
                         </td>
-                        <td className="whitespace-nowrap px-2 py-2.5">
-                          <span className="font-bold text-[#111827]">{evt.seatsAvailable}</span> /{' '}
-                          {evt.totalSeats}
+                        <td className="whitespace-nowrap px-2.5 py-3">
+                          <div className="w-24 space-y-1">
+                            <div className="flex justify-between text-[11px] tabular-nums">
+                              <span className="font-bold text-[#0F172A]">{evt.seatsAvailable}</span>
+                              <span className="text-[#64748B]">/ {evt.totalSeats}</span>
+                            </div>
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                              <div
+                                className={`h-full rounded-full ${barColor}`}
+                                style={{ width: `${availability.percentAvailable}%` }}
+                              />
+                            </div>
+                          </div>
                         </td>
-                        <td className="whitespace-nowrap px-2 py-2.5">
-                          <Badge tone={availability.tone}>{availability.label}</Badge>
+                        <td className="whitespace-nowrap px-2.5 py-3">
+                          <Badge tone={availability.tone}>
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${barColor}`}
+                              aria-hidden="true"
+                            />
+                            {availability.label}
+                          </Badge>
                         </td>
-                        <td className="whitespace-nowrap px-2.5 py-2.5">
-                          <div className="flex items-center justify-end gap-1">
-                            <Link to={`/events/${evt.id}`} title="View">
-                              <Button variant="ghost" size="sm" aria-label={`View ${evt.name}`}>
+                        <td className="whitespace-nowrap px-3.5 py-3">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <Link to={`/events/${evt.id}`} title="View public event details">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                title="View event"
+                                aria-label={`View ${evt.name}`}
+                              >
                                 <Eye className="h-4 w-4" aria-hidden="true" />
                               </Button>
                             </Link>
-                            <Link to={`/admin/events/${evt.id}/edit`} title="Edit">
-                              <Button variant="ghost" size="sm" aria-label={`Edit ${evt.name}`}>
+                            <Link to={`/admin/events/${evt.id}/edit`} title="Edit event">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                title="Edit event"
+                                aria-label={`Edit ${evt.name}`}
+                              >
                                 <Pencil className="h-4 w-4" aria-hidden="true" />
                               </Button>
                             </Link>
                             <Button
                               variant="outline"
                               size="sm"
+                              title="Add capacity seats"
                               aria-label={`Add seats for ${evt.name}`}
                               onClick={() => {
                                 setSeatsEvent(evt);
@@ -242,14 +328,14 @@ export function AdminEventsPage() {
                                 setSeatsError(null);
                               }}
                             >
-                              <PlusSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                              <PlusSquare className="h-3.5 w-3.5 text-[#6C5CE7]" aria-hidden="true" />
                               Seats
                             </Button>
                             <Button
                               variant="danger"
                               size="sm"
+                              title="Archive / Delete event"
                               aria-label={`Delete ${evt.name}`}
-                              title="Delete event"
                               onClick={() => {
                                 setDeleteEventTarget(evt);
                                 setDeleteError(null);
@@ -284,20 +370,28 @@ export function AdminEventsPage() {
                         src={evt.imageUrl}
                         category={evt.category}
                         alt={evt.name}
-                        className="h-16 w-20 shrink-0 rounded-lg"
+                        className="h-16 w-20 shrink-0 rounded-xl border border-slate-200/80"
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-xs text-[#64748B]">{evt.eventCode}</span>
+                          <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-medium text-[#0F172A]">
+                            {evt.eventCode}
+                          </span>
                           <Badge tone={availability.tone}>{availability.label}</Badge>
                         </div>
-                        <p className="mt-1 truncate font-bold text-[#111827]">{evt.name}</p>
+                        <p className="mt-1 truncate text-sm font-bold text-[#0F172A]">{evt.name}</p>
                         <p className="text-xs text-[#64748B]">
-                          {formatINR(evt.ticketPrice)} &bull; {evt.seatsAvailable}/{evt.totalSeats} seats
+                          {formatINR(evt.ticketPrice)} &bull; {evt.seatsAvailable}/{evt.totalSeats}{' '}
+                          seats
                         </p>
                       </div>
                     </div>
                     <div className="flex flex-wrap gap-2 border-t border-[#E2E8F0] pt-3">
+                      <Link to={`/events/${evt.id}`}>
+                        <Button variant="ghost" size="sm">
+                          View
+                        </Button>
+                      </Link>
                       <Link to={`/admin/events/${evt.id}/edit`}>
                         <Button variant="outline" size="sm">
                           Edit
@@ -366,11 +460,15 @@ export function AdminEventsPage() {
             <div className="grid grid-cols-2 gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 text-sm">
               <div>
                 <span className="block text-xs text-[#64748B]">Current Total Capacity</span>
-                <span className="font-bold text-[#111827]">{seatsEvent.totalSeats}</span>
+                <span className="font-bold tabular-nums text-[#0F172A]">
+                  {seatsEvent.totalSeats}
+                </span>
               </div>
               <div>
                 <span className="block text-xs text-[#64748B]">Current Available</span>
-                <span className="font-bold text-[#111827]">{seatsEvent.seatsAvailable}</span>
+                <span className="font-bold tabular-nums text-[#0F172A]">
+                  {seatsEvent.seatsAvailable}
+                </span>
               </div>
             </div>
 
@@ -386,9 +484,9 @@ export function AdminEventsPage() {
               }}
             />
 
-            <div className="flex items-center justify-between rounded-xl border border-[#6D5DFB]/20 bg-[#6D5DFB]/5 px-4 py-3 text-sm">
+            <div className="flex items-center justify-between rounded-xl border border-[#6C5CE7]/25 bg-[#6C5CE7]/8 px-4 py-3 text-sm">
               <span className="text-[#64748B]">Resulting total capacity</span>
-              <span className="font-bold text-[#6D5DFB]">
+              <span className="font-bold tabular-nums text-[#6C5CE7]">
                 {isValidAdditionalSeats
                   ? seatsEvent.totalSeats + parsedAdditionalSeats
                   : seatsEvent.totalSeats}
@@ -404,7 +502,11 @@ export function AdminEventsPage() {
               >
                 Cancel
               </Button>
-              <Button type="submit" isLoading={addSeatsMutation.isPending}>
+              <Button
+                type="submit"
+                isLoading={addSeatsMutation.isPending}
+                className="bg-[#6C5CE7] hover:bg-[#5A4AD1]"
+              >
                 Confirm Add Seats
               </Button>
             </div>
@@ -438,7 +540,7 @@ export function AdminEventsPage() {
 
             <p className="text-sm leading-relaxed text-[#64748B]">
               Archiving hides this event from public discovery and blocks future bookings while{' '}
-              <strong className="text-[#111827]">preserving all historical booking records</strong>.
+              <strong className="text-[#0F172A]">preserving all historical booking records</strong>.
               Upcoming events with active confirmed bookings cannot be deleted until ticket holders
               cancel their bookings.
             </p>
