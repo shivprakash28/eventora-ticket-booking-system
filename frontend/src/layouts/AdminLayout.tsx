@@ -178,7 +178,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
       {/* Desktop Sidebar */}
       <aside
         className={`hidden shrink-0 border-r border-slate-800 bg-[#0F172A] transition-all duration-200 lg:block ${
-          collapsed ? 'w-[76px]' : 'w-64'
+          collapsed ? 'w-[76px]' : 'w-60'
         }`}
       >
         <div className="sticky top-0 h-screen overflow-y-auto">{renderNavContent(false)}</div>

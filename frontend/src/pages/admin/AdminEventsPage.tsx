@@ -215,13 +215,13 @@ export function AdminEventsPage() {
               <table className="w-full border-collapse text-left text-xs">
                 <thead className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[11px] font-semibold tracking-wider text-[#64748B] uppercase">
                   <tr>
-                    <th className="px-3.5 py-3.5">Event</th>
-                    <th className="px-2.5 py-3.5">Category</th>
-                    <th className="px-2.5 py-3.5">Date</th>
-                    <th className="px-2.5 py-3.5">Price</th>
-                    <th className="px-2.5 py-3.5">Availability</th>
-                    <th className="px-2.5 py-3.5">Status</th>
-                    <th className="px-3.5 py-3.5 text-right">Actions</th>
+                    <th className="px-3 py-3.5">Event</th>
+                    <th className="px-2 py-3.5">Category</th>
+                    <th className="px-2 py-3.5">Date</th>
+                    <th className="px-2 py-3.5">Price</th>
+                    <th className="px-2 py-3.5">Availability</th>
+                    <th className="px-2 py-3.5">Status</th>
+                    <th className="px-3 py-3.5 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E2E8F0]">
@@ -242,20 +242,20 @@ export function AdminEventsPage() {
 
                     return (
                       <tr key={evt.id} className="transition-colors hover:bg-slate-50/80">
-                        <td className="px-3.5 py-3">
-                          <div className="flex items-center gap-3">
+                        <td className="px-3 py-3">
+                          <div className="flex items-center gap-2.5">
                             <EventImage
                               src={evt.imageUrl}
                               category={evt.category}
                               alt={evt.name}
-                              className="h-11 w-16 shrink-0 rounded-lg border border-slate-200/70"
+                              className="h-10 w-14 shrink-0 rounded-lg border border-slate-200/70"
                             />
-                            <div className="min-w-0 max-w-56">
+                            <div className="min-w-0 max-w-44">
                               <p className="truncate text-sm font-semibold text-[#0F172A]">
                                 {evt.name}
                               </p>
-                              <div className="mt-0.5 flex items-center gap-2 text-[11px] text-[#64748B]">
-                                <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono font-medium text-[#0F172A]">
+                              <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#64748B]">
+                                <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 font-mono font-medium text-[#0F172A]">
                                   {evt.eventCode}
                                 </span>
                                 <span className="truncate">{evt.venue}</span>
@@ -263,17 +263,17 @@ export function AdminEventsPage() {
                             </div>
                           </div>
                         </td>
-                        <td className="whitespace-nowrap px-2.5 py-3">
+                        <td className="whitespace-nowrap px-2 py-3">
                           <Badge tone="primary">{evt.category}</Badge>
                         </td>
-                        <td className="whitespace-nowrap px-2.5 py-3 font-medium text-[#64748B]">
+                        <td className="whitespace-nowrap px-2 py-3 font-medium text-[#64748B]">
                           {formatEventDate(evt.dateTime)}
                         </td>
-                        <td className="whitespace-nowrap px-2.5 py-3 font-bold tabular-nums text-[#0F172A]">
+                        <td className="whitespace-nowrap px-2 py-3 font-bold tabular-nums text-[#0F172A]">
                           {formatINR(evt.ticketPrice)}
                         </td>
-                        <td className="whitespace-nowrap px-2.5 py-3">
-                          <div className="w-24 space-y-1">
+                        <td className="whitespace-nowrap px-2 py-3">
+                          <div className="w-20 space-y-1">
                             <div className="flex justify-between text-[11px] tabular-nums">
                               <span className="font-bold text-[#0F172A]">{evt.seatsAvailable}</span>
                               <span className="text-[#64748B]">/ {evt.totalSeats}</span>
@@ -286,7 +286,7 @@ export function AdminEventsPage() {
                             </div>
                           </div>
                         </td>
-                        <td className="whitespace-nowrap px-2.5 py-3">
+                        <td className="whitespace-nowrap px-2 py-3">
                           <Badge tone={availability.tone}>
                             <span
                               className={`h-1.5 w-1.5 rounded-full ${barColor}`}
@@ -295,7 +295,7 @@ export function AdminEventsPage() {
                             {availability.label}
                           </Badge>
                         </td>
-                        <td className="whitespace-nowrap px-3.5 py-3">
+                        <td className="whitespace-nowrap px-3 py-3">
                           <div className="flex items-center justify-end gap-1.5">
                             <Link to={`/events/${evt.id}`} title="View public event details">
                               <Button
