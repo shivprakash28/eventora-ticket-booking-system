@@ -358,7 +358,7 @@ export function AdminOverviewPage() {
 
           <div className="grid gap-6 lg:grid-cols-12">
             {/* Category Donut Chart */}
-            <section className="flex flex-col justify-between rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xs lg:col-span-5">
+            <section className="flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs sm:p-6 lg:col-span-5">
               <div>
                 <h2 className="text-base font-bold text-[#0F172A]">
                   Event Category Distribution
@@ -403,7 +403,7 @@ export function AdminOverviewPage() {
             </section>
 
             {/* Popular Events Horizontal Bar Chart */}
-            <section className="rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-xs lg:col-span-7">
+            <section className="min-w-0 overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs sm:p-6 lg:col-span-7">
               <div className="mb-5 flex items-center justify-between gap-3">
                 <div>
                   <h2 className="text-base font-bold text-[#0F172A]">

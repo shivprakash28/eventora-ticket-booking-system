@@ -188,7 +188,7 @@ export function AdminEventFormPage() {
           <form
             onSubmit={handleSubmit(onSubmit)}
             noValidate
-            className="space-y-6 lg:col-span-7 xl:col-span-8"
+            className="min-w-0 space-y-6 lg:col-span-7 xl:col-span-8"
           >
             {serverError && (
               <div
@@ -380,7 +380,7 @@ export function AdminEventFormPage() {
           </form>
 
           {/* Live Event Card Preview */}
-          <aside className="lg:col-span-5 xl:col-span-4 lg:sticky lg:top-6">
+          <aside className="min-w-0 lg:col-span-5 xl:col-span-4 lg:sticky lg:top-6">
             <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 shadow-xs">
               <div className="mb-4 flex items-center justify-between">
                 <span className="text-xs font-bold tracking-wider text-[#64748B] uppercase">
