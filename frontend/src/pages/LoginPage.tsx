@@ -1,8 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, Lock, Mail, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { z } from 'zod';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
@@ -56,9 +56,38 @@ export function LoginPage() {
     <AuthSplitShell
       title="Welcome back"
       subtitle="Sign in to browse upcoming events and manage your bookings."
-      footerPrompt="New to Eventora?"
-      footerLinkText="Create an account"
-      footerLinkTo="/register"
+      footer={
+        <div className="space-y-4">
+          <p className="text-center text-sm text-[#64748B]">
+            New to Eventora?{' '}
+            <Link
+              to="/register"
+              className="font-semibold text-[#6C5CE7] transition-colors hover:text-[#5A4AD1] hover:underline"
+            >
+              Create an account
+            </Link>
+          </p>
+
+          <div className="relative flex items-center py-1">
+            <div className="flex-grow border-t border-slate-200" />
+            <span className="mx-3 shrink-0 text-[11px] font-semibold tracking-wider text-[#64748B] uppercase">
+              OR
+            </span>
+            <div className="flex-grow border-t border-slate-200" />
+          </div>
+
+          <div className="space-y-1.5 text-center">
+            <Link
+              to="/admin/login"
+              className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-[11px] border border-slate-200 bg-white px-4 text-sm font-semibold text-[#111827] transition-all hover:border-[#6C5CE7]/50 hover:bg-[#6C5CE7]/5 hover:text-[#6C5CE7]"
+            >
+              <ShieldCheck className="h-4 w-4 text-[#6C5CE7]" aria-hidden="true" />
+              Admin Login
+            </Link>
+            <p className="text-xs text-[#64748B]">For authorized administrators only.</p>
+          </div>
+        </div>
+      }
     >
       {sessionExpired && (
         <div
@@ -84,6 +113,7 @@ export function LoginPage() {
           type="email"
           autoComplete="email"
           placeholder="you@example.com"
+          leftIcon={<Mail className="h-4 w-4" aria-hidden="true" />}
           error={errors.email?.message}
           {...register('email')}
         />
@@ -93,13 +123,14 @@ export function LoginPage() {
           type={showPassword ? 'text' : 'password'}
           autoComplete="current-password"
           placeholder="Enter your password"
+          leftIcon={<Lock className="h-4 w-4" aria-hidden="true" />}
           error={errors.password?.message}
           rightAdornment={
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
               aria-label={showPassword ? 'Hide password' : 'Show password'}
-              className="rounded-md p-1 text-[#64748B] hover:text-[#111827]"
+              className="rounded-md p-1 text-[#64748B] transition-colors hover:text-[#111827]"
             >
               {showPassword ? (
                 <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -111,7 +142,12 @@ export function LoginPage() {
           {...register('password')}
         />
 
-        <Button type="submit" size="lg" isLoading={isSubmitting} className="w-full">
+        <Button
+          type="submit"
+          size="lg"
+          isLoading={isSubmitting}
+          className="w-full bg-[#6C5CE7] hover:bg-[#5A4AD1]"
+        >
           Sign in
         </Button>
       </form>

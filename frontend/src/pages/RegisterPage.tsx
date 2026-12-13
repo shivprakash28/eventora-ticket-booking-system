@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, Lock, Mail, User as UserIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
@@ -83,6 +83,7 @@ export function RegisterPage() {
           type="text"
           autoComplete="name"
           placeholder="Ananya Rao"
+          leftIcon={<UserIcon className="h-4 w-4" aria-hidden="true" />}
           error={errors.name?.message}
           {...register('name')}
         />
@@ -92,6 +93,7 @@ export function RegisterPage() {
           type="email"
           autoComplete="email"
           placeholder="you@example.com"
+          leftIcon={<Mail className="h-4 w-4" aria-hidden="true" />}
           error={errors.email?.message}
           {...register('email')}
         />
@@ -101,6 +103,7 @@ export function RegisterPage() {
           type={showPassword ? 'text' : 'password'}
           autoComplete="new-password"
           placeholder="At least 8 characters"
+          leftIcon={<Lock className="h-4 w-4" aria-hidden="true" />}
           error={errors.password?.message}
           rightAdornment={
             <button
@@ -124,6 +127,7 @@ export function RegisterPage() {
           type={showConfirmPassword ? 'text' : 'password'}
           autoComplete="new-password"
           placeholder="Re-enter your password"
+          leftIcon={<Lock className="h-4 w-4" aria-hidden="true" />}
           error={errors.confirmPassword?.message}
           rightAdornment={
             <button

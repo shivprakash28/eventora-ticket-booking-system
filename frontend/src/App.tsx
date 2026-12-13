@@ -7,6 +7,7 @@ import { AdminRoute, ProtectedRoute } from './features/auth/RouteGuards';
 import { AdminEventFormPage } from './pages/admin/AdminEventFormPage';
 import { AdminEventsPage } from './pages/admin/AdminEventsPage';
 import { AdminOverviewPage } from './pages/admin/AdminOverviewPage';
+import { AdminLoginPage } from './pages/AdminLoginPage';
 import { EventDetailsPage } from './pages/EventDetailsPage';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
@@ -33,6 +34,7 @@ export function App() {
               <Routes>
                 <Route path="/" element={<HomePage />} />
                 <Route path="/login" element={<LoginPage />} />
+                <Route path="/admin/login" element={<AdminLoginPage />} />
                 <Route path="/register" element={<RegisterPage />} />
                 <Route
                   path="/events/:id"
