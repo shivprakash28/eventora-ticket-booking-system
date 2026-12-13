@@ -6,8 +6,20 @@ Eventora is a full-stack Event Ticket Booking System engineered with **Test-Driv
 
 ---
 
+## Live Deployment
+
+- **Frontend Application (Vercel)**: https://eventora-ticket-booking-system-fron.vercel.app/
+- **Backend REST API (Render)**: https://eventora-ticket-booking-system.onrender.com
+- **API Documentation (Swagger / OpenAPI)**: https://eventora-ticket-booking-system.onrender.com/api/docs
+- **GitHub Repository**: https://github.com/shivprakash28/eventora-ticket-booking-system
+
+> **Render Free-Tier Cold-Start Notice**: The backend API runs on Render's free tier, which spins down after periods of inactivity. The initial request (or login) after idle time may incur a **30–60+ second cold-start delay** while the service wakes up.
+
+---
+
 ## Table of Contents
 
+- [Live Deployment](#live-deployment)
 - [Core Features](#core-features)
 - [Technology Stack](#technology-stack)
 - [Application Screenshots](#application-screenshots)
@@ -17,7 +29,7 @@ Eventora is a full-stack Event Ticket Booking System engineered with **Test-Driv
 - [Running the Application](#running-the-application)
 - [Testing & Coverage](#testing--coverage)
 - [API Documentation (Swagger / OpenAPI)](#api-documentation-swagger--openapi)
-- [Deployment Guide (Neon + Render + Vercel)](#deployment-guide-neon--render--vercel)
+- [Production Deployment & Verification (Neon + Render + Vercel)](#production-deployment--verification-neon--render--vercel)
 - [Engineering Decisions & Known Limitations](#engineering-decisions--known-limitations)
 - [My AI Usage](#my-ai-usage)
 
@@ -74,7 +86,25 @@ Eventora is a full-stack Event Ticket Booking System engineered with **Test-Driv
 
 ## Architecture & Database Schema
 
-### System Architecture
+### Production Cloud Architecture (Vercel + Render + Neon)
+
+```text
++-----------------------------------+     HTTPS / JSON (JWT)     +------------------------------------------+
+|     Frontend SPA (Vercel)         | <------------------------> |        Backend API (Render)              |
+| Vite + React 19 + TS + Tailwind   |                            | Node.js + Express + Prisma ORM           |
+| vercel.json SPA rewrites          |                            | Helmet, CORS, RateLimit, Zod, Swagger    |
++-----------------------------------+                            +--------------------+---------------------+
+                                                                                      |
+                                                                       PostgreSQL over TLS (?sslmode=require)
+                                                                                      |
+                                                                                      v
+                                                                 +------------------------------------------+
+                                                                 |      Neon Serverless PostgreSQL          |
+                                                                 | Schema migrations + Row Locks + CHECKs   |
+                                                                 +------------------------------------------+
+```
+
+### Local System Architecture
 
 ```text
 +---------------------------+        HTTPS / JSON (JWT)        +-------------------------------+
@@ -229,37 +259,49 @@ Full observed results, concurrency guarantees, and coverage metrics are recorded
 
 ## API Documentation (Swagger / OpenAPI)
 
-When the backend server is running locally:
+- **Production Swagger UI**: https://eventora-ticket-booking-system.onrender.com/api/docs
+- **Production OpenAPI 3.0 JSON**: https://eventora-ticket-booking-system.onrender.com/api/docs.json
+
+When running the backend server locally:
 
 - **Swagger UI**: `http://localhost:5000/api/docs`
 - **OpenAPI 3.0 JSON**: `http://localhost:5000/api/docs.json`
 
 ---
 
-## Deployment Guide (Neon + Render + Vercel)
+## Production Deployment & Verification (Neon + Render + Vercel)
 
-Configuration files are included for zero-friction cloud deployment:
+Eventora is deployed and live across **Vercel** (frontend), **Render** (backend), and **Neon** (PostgreSQL):
 
 1. **Neon PostgreSQL**:
-   - Create a Neon project and database.
-   - Copy the pooled/direct PostgreSQL connection string (`?sslmode=require`).
+   - Provisioned a managed Neon PostgreSQL database using TLS (`?sslmode=require`), configured exclusively via `DATABASE_URL` in Render's secret environment settings (never committed to Git).
+   - Seeded the production database with **16 sample events**, **3 sample bookings**, the demo user account, and the administrator account via `backend/prisma/seed.ts` (configured with interactive transaction options `{ maxWait: 15000, timeout: 60000 }` to avoid Prisma `P2028` timeouts on serverless Neon latency, and strict idempotency so repeated runs preserve existing users, `seatsAvailable`, event dates, and bookings).
 2. **Render Backend** ([render.yaml](render.yaml)):
-   - Create a Web Service connected to this repository (or use Render Blueprint `render.yaml`, `rootDir: backend`).
+   - Deployed at https://eventora-ticket-booking-system.onrender.com with `rootDir: backend` and `app.set('trust proxy', 1)` configured in `backend/src/app.ts`.
    - Build Command: `npm ci && npx prisma generate && npm run build`
    - Start Command: `npx prisma migrate deploy && npm start`
-   - Environment Variables:
+   - Secure Production Environment Variables (stored solely in platform secrets; no default fallback secrets are permitted in production):
      - `NODE_ENV=production`
-     - `DATABASE_URL=<neon-postgres-connection-string>`
+     - `DATABASE_URL=<neon-postgres-connection-string-with-sslmode=require>`
      - `JWT_SECRET=<strong-random-32+-char-secret>`
      - `JWT_EXPIRES_IN=1d`
-     - `CORS_ORIGIN=<your-vercel-frontend-url>` (e.g., `https://eventora.vercel.app`)
-     - Optional initial production seeding variables (if running `npm run prisma:seed` once): `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_DEMO_PASSWORD` (strong 12+ character passwords required; repeated runs will not overwrite live seats, dates, or bookings)
-   - Note: `app.set('trust proxy', 1)` is configured in `backend/src/app.ts` for Render's proxy.
+     - `CORS_ORIGIN=https://eventora-ticket-booking-system-fron.vercel.app`
+     - Required one-time production seeding variables: `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_DEMO_PASSWORD` (minimum 12-character strong passwords required, hashed with `bcryptjs` outside the DB transaction; existing normal users are never promoted to `ADMIN`).
+   - **Cold-start behavior**: Deployed on Render's free tier; idle periods trigger instance spin-down, causing an initial 30–60+ second delay on the first request after inactivity.
 3. **Vercel Frontend** ([frontend/vercel.json](frontend/vercel.json)):
-   - Import the repository in Vercel with **Root Directory** set to `frontend`.
+   - Deployed at https://eventora-ticket-booking-system-fron.vercel.app/ with **Root Directory** set to `frontend`.
    - Framework Preset: `Vite`, Build Command: `npm run build`, Output Directory: `dist`.
-   - Environment Variable: `VITE_API_BASE_URL=https://<your-render-service>.onrender.com/api`.
+   - Environment Variable: `VITE_API_BASE_URL=https://eventora-ticket-booking-system.onrender.com/api`.
    - `frontend/vercel.json` includes SPA rewrites so client routes resolve cleanly on refresh.
+
+### Manual Production Verification Summary
+
+Live end-to-end manual testing in production (Vercel + Render + Neon) verified:
+- User login and authenticated upcoming event listing across the 16 seeded events
+- Ticket booking confirmation, booking cancellation, and accurate ticket availability restoration
+- Dedicated Admin Login (`/admin/login`), Admin Overview dashboard, and Event CRUD operations
+
+*(For automated test metrics—distinguishing the newly verified **51 backend tests** on `seed.ts` hardening from the earlier **15 frontend tests**, **1 Playwright E2E suite**, and **95.89% V8 backend coverage** run—see [docs/test-report.md](docs/test-report.md).)*
 
 ---
 
@@ -270,6 +312,8 @@ Configuration files are included for zero-friction cloud deployment:
 - **Deadlock-Free Lock Ordering**: Booking, cancellation, and event deletion acquire `FOR UPDATE` row locks strictly in canonical `Event -> Booking` order.
 - **Token Storage Tradeoff**: JWTs are stored in browser `localStorage` to support cross-origin Vercel + Render deployment without third-party cookie restrictions, mitigated via React XSS escaping, Zod validation, and Helmet headers.
 - **Scope Limitations**: No payment gateway or admission QR scanner is implemented; booking values represent reservation totals rather than processed payments, and the digital ticket pattern is display-only.
+- **Render Free-Tier Cold Starts**: The Render backend free tier sleeps after inactivity, resulting in a 30–60+ second cold-start delay on the initial request after idle time.
+- **Dependency Vulnerabilities (`npm` build advisory)**: During the Render production build, `npm` reported **12 dependency vulnerabilities**. Their production impact has not yet been assessed.
 
 ---
 

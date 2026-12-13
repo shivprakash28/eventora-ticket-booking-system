@@ -4,6 +4,26 @@
 
 Eventora is a full-stack Event Ticket Booking System built as a modular monorepo with a strict separation between the React SPA (`frontend/`), the RESTful API (`backend/`), and end-to-end verification (`e2e/`).
 
+### Production Cloud Topology (`Vercel` + `Render` + `Neon`)
+
+```text
++-----------------------------------+     HTTPS / JSON (JWT)     +------------------------------------------+
+|     Frontend SPA (Vercel)         | <------------------------> |        Backend API (Render)              |
+| Vite + React 19 + TS + Tailwind   |                            | Node.js + Express + Prisma ORM           |
+| vercel.json SPA rewrites          |                            | Helmet, CORS, RateLimit, Zod, Swagger    |
++-----------------------------------+                            +--------------------+---------------------+
+                                                                                      |
+                                                                       PostgreSQL over TLS (?sslmode=require)
+                                                                                      |
+                                                                                      v
+                                                                 +------------------------------------------+
+                                                                 |      Neon Serverless PostgreSQL          |
+                                                                 | Schema migrations + Row Locks + CHECKs   |
+                                                                 +------------------------------------------+
+```
+
+### Local Development Topology
+
 ```text
 +---------------------------+        HTTPS / JSON (JWT)        +-------------------------------+
 |   React SPA (frontend/)   | <------------------------------> |   Express API (backend/)      |
